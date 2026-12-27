@@ -58,6 +58,15 @@ A professional layered architecture was used:
 
 To try the app without Supabase: `VITE_DEMO=true npm run dev -w client`.
 
+### Tests
+
+Automated tests (Playwright) click through the demo and cover role permissions, task approval, attachments, chat and the phone layout. They also run in CI on every change.
+
+```bash
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
 ### Database Setup
 Run the `setup_final.sql` script in the Supabase SQL editor to prepare the table structure, the file bucket and security policies (RLS). It can be run again on an existing database: data stays, access policies are set anew.
 
@@ -123,6 +132,15 @@ Zastosowano profesjonalną strukturę warstwową (Layered Architecture):
 3. Otwórz `http://localhost:5173`
 
 Aby wypróbować aplikację bez Supabase: `VITE_DEMO=true npm run dev -w client`.
+
+### Testy
+
+Testy automatyczne (Playwright) klikają wersję demo i sprawdzają uprawnienia ról, zatwierdzanie zadań, załączniki, czat i widok na telefonie. Uruchamiają się też w CI przy każdej zmianie.
+
+```bash
+npx playwright install chromium   # raz
+npm run test:e2e
+```
 
 ### Konfiguracja Bazy Danych
 Wykonaj skrypt `setup_final.sql` w edytorze SQL Supabase, aby przygotować strukturę tabel, miejsce na pliki i polityki bezpieczeństwa (RLS). Skrypt można uruchomić ponownie na istniejącej bazie: dane zostają, a polityki dostępu są ustawiane od nowa.

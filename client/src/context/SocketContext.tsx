@@ -23,8 +23,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
     // TOKEN POBIERANY PRZY KAŻDYM (RE)POŁĄCZENIU, ŻEBY ZAWSZE BYŁ ŚWIEŻY
     const newSocket = io('http://localhost:5000', {
       auth: async (cb) => {
-        const { data: { session } } = await supabase.auth.getSession();
-        cb({ token: session?.access_token ?? '' });
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          cb({ token: session?.access_token ?? '' });
+        } catch {
+          cb({ token: '' });
+        }
       },
     });
     
@@ -43,9 +47,16 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
       });
     });
 
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     newSocket.on('connect_error', (err) => {
       console.error('Połączenie WebSocket odrzucone:', err.message);
       setConnected(false);
+      // Socket.IO nie ponawia połączenia odrzuconego przez serwer (np. chwilowa awaria
+      // weryfikacji tokenu), więc robimy to sami.
+      if (!newSocket.active) {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => newSocket.connect(), 5000);
+      }
     });
 
     newSocket.on('disconnect', () => {
@@ -55,6 +66,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
     setSocket(newSocket);
 
     return () => {
+      clearTimeout(retryTimer);
       newSocket.close();
     };
   }, [userId]);

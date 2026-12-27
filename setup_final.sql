@@ -105,6 +105,26 @@ alter table messages drop constraint if exists messages_team_id_fkey;
 alter table messages add constraint messages_team_id_fkey
   foreign key (team_id) references teams(id) on delete cascade;
 
+-- Starsze bazy mają te klucze bez reguły usuwania, przez co nie da się usunąć konta ani zespołu
+alter table messages drop constraint if exists messages_sender_id_fkey;
+alter table messages add constraint messages_sender_id_fkey
+  foreign key (sender_id) references auth.users(id) on delete cascade;
+alter table teams drop constraint if exists teams_owner_id_fkey;
+alter table teams add constraint teams_owner_id_fkey
+  foreign key (owner_id) references auth.users(id) on delete cascade;
+alter table projects drop constraint if exists projects_team_id_fkey;
+alter table projects add constraint projects_team_id_fkey
+  foreign key (team_id) references teams(id) on delete set null;
+do $$
+begin
+  if to_regclass('public.notifications') is not null then
+    alter table notifications drop constraint if exists notifications_user_id_fkey;
+    alter table notifications add constraint notifications_user_id_fkey
+      foreign key (user_id) references auth.users(id) on delete cascade;
+  end if;
+end;
+$$;
+
 -- 7. ACTIVITIES
 create table if not exists activities (
   id uuid default gen_random_uuid() primary key,

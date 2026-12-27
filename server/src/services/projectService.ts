@@ -56,7 +56,7 @@ export class ProjectService {
       if (project.team_id) {
         const { data: membership } = await supabaseAdmin
           .from('team_members')
-          .select('id')
+          .select('user_id')
           .eq('team_id', project.team_id)
           .eq('user_id', userId)
           .eq('status', 'accepted')
@@ -100,7 +100,7 @@ export class ProjectService {
       if (project.team_id) {
         const { data: membership } = await supabaseAdmin
           .from('team_members')
-          .select('id')
+          .select('user_id')
           .eq('team_id', project.team_id)
           .eq('user_id', userId)
           .eq('status', 'accepted')

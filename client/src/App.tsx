@@ -12,22 +12,23 @@ import SettingsPage from './pages/SettingsPage';
 import { SocketProvider } from './context/SocketContext';
 import { Toaster } from 'react-hot-toast';
 import MainLayout from './layouts/MainLayout';
+import type { Session } from '@supabase/supabase-js';
 
 function App() {
   // TU TRZYMAMY INFORMACJĘ, CZY KTOŚ JEST ZALOGOWANY (SESJA)
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // TU PYTAMY SUPABASE PRZY STARCIE: "CZY MAMY JAKIEGOŚ ZALOGOWANEGO UŻYTKOWNIKA W PAMIĘCI?"
-    supabase.auth.getSession().then(({ data: { session } }: any) => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
     });
 
     // TU USTALAMY "SŁUCHACZA" – JEŚLI UŻYTKOWNIK SIĘ WYLOGUJE LUB ZALOGUJE, 
     // TA FUNKCJA OD RAZU ZAKTUALIZUJE STAN APLIKACJI.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
     });
 

@@ -2,10 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { userService } from '../services/apiService';
 import toast from 'react-hot-toast';
+import { serverError } from '../services/errors';
+import type { Profile } from '../types';
+
+const roleOrder = ['root', 'admin', 'moderator', 'user'];
 
 const UsersPage: React.FC = () => {
   const [currentRole, setCurrentRole] = useState<string>('user');
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
 
@@ -24,8 +28,8 @@ const UsersPage: React.FC = () => {
     try {
       const data = await userService.getUsers();
       setUsers(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Blad ladowania uzytkownikow');
+    } catch (err) {
+      toast.error(serverError(err) || 'Blad ladowania uzytkownikow');
     } finally {
       setLoading(false);
     }
@@ -43,7 +47,6 @@ const UsersPage: React.FC = () => {
     init();
   }, [currentRole]);
 
-  const roleOrder = ['root', 'admin', 'moderator', 'user'];
 
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -55,7 +58,7 @@ const UsersPage: React.FC = () => {
   }, [query, users]);
 
   const groupedUsers = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, Profile[]> = {};
     roleOrder.forEach((role) => {
       groups[role] = [];
     });
@@ -96,8 +99,8 @@ const UsersPage: React.FC = () => {
       const updated = await userService.updateRole(userId, role);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
       toast.success('Zmieniono role');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Blad zmiany roli');
+    } catch (err) {
+      toast.error(serverError(err) || 'Blad zmiany roli');
     }
   };
 

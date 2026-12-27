@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import { userService } from '../services/apiService';
+import { serverError, errorText } from '../services/errors';
 
 const SettingsPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
@@ -22,8 +23,8 @@ const SettingsPage: React.FC = () => {
           .eq('id', user.id)
           .single();
         setFullName(profile?.full_name || '');
-      } catch (err: any) {
-        toast.error(err?.message || 'Blad ladowania profilu');
+      } catch (err) {
+        toast.error(errorText(err) || 'Blad ladowania profilu');
       } finally {
         setLoading(false);
       }
@@ -41,8 +42,8 @@ const SettingsPage: React.FC = () => {
         .eq('id', user.id);
       if (error) throw error;
       toast.success('Zapisano dane profilu');
-    } catch (err: any) {
-      toast.error(err?.message || 'Blad zapisu profilu');
+    } catch (err) {
+      toast.error(errorText(err) || 'Blad zapisu profilu');
     }
   };
 
@@ -58,8 +59,8 @@ const SettingsPage: React.FC = () => {
       await supabase.auth.signOut();
       toast.success('Konto usuniete');
       navigate('/login');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Blad usuwania konta');
+    } catch (err) {
+      toast.error(serverError(err) || 'Blad usuwania konta');
     } finally {
       setDeleting(false);
     }

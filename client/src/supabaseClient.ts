@@ -15,6 +15,5 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // 1. Logować użytkowników
 // 2. Pobierać dane z bazy
 // 3. Zapisywać nowe notatki
-// Używamy 'as any', aby TypeScript nie krzyczał o brakujące typy - to ułatwia naukę na początku.
-export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '') as any;
+export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '');
 export const SUPABASE_CONFIGURED = !!(supabaseUrl && supabaseAnonKey);

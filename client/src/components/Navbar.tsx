@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { LogOut, FolderKanban, Moon, Sun } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
 
 const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const [isDark, setIsDark] = useState(localStorage.getItem('theme') === 'dark');
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string>('');
   const [fullName, setFullName] = useState<string>('');
 

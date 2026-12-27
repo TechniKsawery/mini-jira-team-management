@@ -1,17 +1,10 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { SocketContext } from './socketContextValue';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
 import { SERVER_URL } from '../services/apiService';
-
-interface SocketContextType {
-  socket: Socket | null;
-  connected: boolean;
-}
-
-export const SocketContext = createContext<SocketContextType>({ socket: null, connected: false });
-
-export const useSocket = () => useContext(SocketContext);
+import { errorText } from '../services/errors';
 
 export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: string }> = ({ children, userId }) => {
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -50,7 +43,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     newSocket.on('connect_error', (err) => {
-      console.error('Połączenie WebSocket odrzucone:', err.message);
+      console.error('Połączenie WebSocket odrzucone:', errorText(err));
       setConnected(false);
       // Socket.IO nie ponawia połączenia odrzuconego przez serwer (np. chwilowa awaria
       // weryfikacji tokenu), więc robimy to sami.
@@ -64,6 +57,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
       setConnected(false);
     });
 
+    // Połączenie powstaje w efekcie, więc dopiero tu można je udostępnić komponentom
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSocket(newSocket);
 
     return () => {

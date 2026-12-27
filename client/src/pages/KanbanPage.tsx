@@ -29,6 +29,7 @@ export default function KanbanPage() {
   const today = new Date().toISOString().split('T')[0];
 
   const [userRole, setUserRole] = useState<string>('user');
+  const [userId, setUserId] = useState<string>('');
   
   useEffect(() => {
     loadData();
@@ -40,6 +41,7 @@ export default function KanbanPage() {
       const { data: { user } } = await supabase.auth.getUser();
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', user?.id).single();
       if (profile) setUserRole(profile.role);
+      if (user) setUserId(user.id);
 
       const [pData, tData] = await Promise.all([
         projectService.getProject(projectId),
@@ -136,8 +138,8 @@ export default function KanbanPage() {
       await taskService.updateTask(taskId, { description: newDesc });
       toast.success(`Plik ${file.name} dodany do zadania!`);
       loadData();
-    } catch (err) {
-      toast.error("Błąd wgrywania pliku");
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Błąd wgrywania pliku");
     }
   };
 
@@ -311,9 +313,11 @@ export default function KanbanPage() {
                     <MessageSquare size={14} />
                   </button>
 
-                  <button onClick={() => deleteTask(t.id)} className="btn-mini btn-icon text-error" title="Usuń">
-                    <Trash2 size={14} />
-                  </button>
+                  {(['root', 'admin', 'moderator'].includes(userRole) || project?.owner_id === userId) && (
+                    <button onClick={() => deleteTask(t.id)} className="btn-mini btn-icon text-error" title="Usuń">
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
 
                 {/* SEKCJA KOMENTARZY */}

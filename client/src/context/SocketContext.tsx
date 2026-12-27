@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
+import { supabase } from '../supabaseClient';
+import { SERVER_URL } from '../services/apiService';
 
 interface SocketContextType {
   socket: Socket | null;
@@ -19,7 +21,17 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
     if (!userId) return;
 
     // ŁĄCZYMY SIĘ Z BACKENDEM
-    const newSocket = io('http://localhost:5000');
+    // TOKEN POBIERANY PRZY KAŻDYM (RE)POŁĄCZENIU, ŻEBY ZAWSZE BYŁ ŚWIEŻY
+    const newSocket = io(SERVER_URL, {
+      auth: async (cb) => {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          cb({ token: session?.access_token ?? '' });
+        } catch {
+          cb({ token: '' });
+        }
+      },
+    });
     
     newSocket.on('connect', () => {
       setConnected(true);
@@ -36,6 +48,18 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
       });
     });
 
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    newSocket.on('connect_error', (err) => {
+      console.error('Połączenie WebSocket odrzucone:', err.message);
+      setConnected(false);
+      // Socket.IO nie ponawia połączenia odrzuconego przez serwer (np. chwilowa awaria
+      // weryfikacji tokenu), więc robimy to sami.
+      if (!newSocket.active) {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => newSocket.connect(), 5000);
+      }
+    });
+
     newSocket.on('disconnect', () => {
       setConnected(false);
     });
@@ -43,6 +67,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
     setSocket(newSocket);
 
     return () => {
+      clearTimeout(retryTimer);
       newSocket.close();
     };
   }, [userId]);

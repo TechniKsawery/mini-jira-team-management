@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { ProjectController } from '../controllers/projectController';
 import { TaskController } from '../controllers/taskController';
 import { authMiddleware } from '../middlewares/auth';
-import { validate } from '../middlewares/validateMiddleware';
+import { validate, uuidParam } from '../middlewares/validateMiddleware';
 import { projectSchema, projectUpdateSchema, taskSchema } from '../validators/schemas';
 
 const router = Router();
@@ -11,6 +11,8 @@ const taskController = new TaskController();
 
 // Wszystkie trasy projektów wymagają zalogowania
 router.use(authMiddleware);
+router.param('id', uuidParam);
+router.param('projectId', uuidParam);
 
 // --- PROJEKTY ---
 router.get('/', projectController.getAll);

@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { TeamService } from '../services/teamService';
 import { ActivityService } from '../services/activityService';
 import { supabaseAdmin } from '../config/supabase';
+import { requireTeamAccess } from '../services/accessService';
+import { sendError } from '../utils/httpError';
 
 const teamService = new TeamService();
 
@@ -28,7 +30,7 @@ export class TeamController {
 
       res.status(201).json(team);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -41,7 +43,7 @@ export class TeamController {
       const teams = await teamService.getMyTeams(supabase, userId);
       res.json(teams);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -53,7 +55,7 @@ export class TeamController {
       const supabase = (req as any).supabase;
       const inviterId = (req as any).user.id;
 
-      const member = await teamService.inviteMember(supabase, teamId as string, email, inviterId);
+      const member = await teamService.inviteMember((req as any).user, teamId as string, email);
 
       // LOGUJEMY AKTYWNOŚĆ (ETAP 4)
       await ActivityService.log(supabase, inviterId, `zaprosił/dodał użytkownika ${email} do zespołu`, teamId as string);
@@ -68,7 +70,7 @@ export class TeamController {
 
       res.json({ message: 'Akcja wykonana pomyślnie', member });
     } catch (err: any) {
-      res.status(400).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -79,7 +81,7 @@ export class TeamController {
       const invitations = await teamService.getInvitations(userId);
       res.json(invitations);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -111,7 +113,7 @@ export class TeamController {
 
       res.json({ message: 'Zaproszenie zaakceptowane' });
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -120,13 +122,12 @@ export class TeamController {
     try {
       const { teamId } = req.params;
       const supabase = (req as any).supabase;
+      await requireTeamAccess((req as any).user, teamId as string);
       const members = await teamService.getTeamDetails(supabase, teamId as string);
       // Zwracamy bezpośrednio tablicę członków
       res.json(members);
     } catch (err: any) {
-      console.error('Błąd w TeamController.getMembers:', err);
-      // Zwracamy pustą tablicę zamiast 500 — frontend spodziewa się tablicy
-      res.json([]);
+      sendError(res, err);
     }
   }
 
@@ -148,11 +149,12 @@ export class TeamController {
           title: 'Zespol',
           content: 'Zespol zostal usuniety.'
         });
+        io.in(`team_${teamId}`).socketsLeave(`team_${teamId}`);
       }
 
       res.json({ message: 'Zespół usunięty' });
     } catch (err: any) {
-      res.status(403).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -174,11 +176,13 @@ export class TeamController {
           title: 'Zespol',
           content: 'Zostales usuniety z zespolu.'
         });
+        // Otwarte połączenia byłego członka przestają dostawać wiadomości zespołu
+        io.in(`user_${targetUserId}`).socketsLeave(`team_${teamId}`);
       }
 
       res.json({ message: 'Członek usunięty' });
     } catch (err: any) {
-      res.status(403).json({ error: err.message });
+      sendError(res, err);
     }
   }
 }

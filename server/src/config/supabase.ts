@@ -6,10 +6,11 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
 // Service role key - pomija RLS, tylko na backendzie!
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.error('BRAK KLUCZY SUPABASE! Sprawdź plik .env');
+if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+  console.error('BRAK KLUCZY SUPABASE! Ustaw SUPABASE_URL, SUPABASE_ANON_KEY i SUPABASE_SERVICE_ROLE_KEY w pliku server/.env');
+  process.exit(1);
 }
 
 // Klient admin (service role) - do zapisu danych, pomija RLS

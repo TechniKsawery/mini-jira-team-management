@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { TeamController } from '../controllers/teamController';
 import { authMiddleware } from '../middlewares/auth';
-import { checkRole } from '../middlewares/roleMiddleware';
-import { validate } from '../middlewares/validateMiddleware';
+import { validate, uuidParam } from '../middlewares/validateMiddleware';
 import { teamSchema, inviteSchema } from '../validators/schemas';
 
 const router = Router();
@@ -10,6 +9,8 @@ const teamController = new TeamController();
 
 // Wszystkie trasy zespołów wymagają logowania
 router.use(authMiddleware);
+router.param('teamId', uuidParam);
+router.param('userId', uuidParam);
 
 // Pobieranie moich zespołów i tworzenie nowych (każdy może)
 router.get('/', teamController.listMyTeams);

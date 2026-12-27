@@ -1,5 +1,7 @@
 import { TeamRepository } from '../repositories/teamRepository';
 import { supabaseAdmin } from '../config/supabase';
+import { Requester, isPrivileged, requireTeamAccess } from './accessService';
+import { HttpError } from '../utils/httpError';
 
 export class TeamService {
   private teamRepo = new TeamRepository();
@@ -12,13 +14,12 @@ export class TeamService {
     return await this.teamRepo.getUserTeams(userId);
   }
 
-  async inviteMember(_supabase: any, teamId: string, userEmail: string, inviterId: string) {
-    // 1. Pobieramy profil zapraszającego, aby znać jego rolę
-    const { data: inviter } = await supabaseAdmin
-      .from('profiles')
-      .select('role')
-      .eq('id', inviterId)
-      .single();
+  async inviteMember(inviter: Requester, teamId: string, userEmail: string) {
+    // 1. Zapraszać mogą: właściciel zespołu oraz root, admin i moderator mający dostęp do zespołu
+    const team = await requireTeamAccess(inviter, teamId);
+    if (!isPrivileged(inviter.role) && team.owner_id !== inviter.id) {
+      throw new HttpError(403, 'Brak uprawnień do zapraszania członków.');
+    }
 
     // 2. Szukamy profilu zapraszanego
     const { data: target, error } = await supabaseAdmin
@@ -28,7 +29,7 @@ export class TeamService {
       .maybeSingle();
 
     if (error) throw new Error('Błąd wyszukiwania: ' + error.message);
-    if (!target) throw new Error('Nie znaleziono użytkownika o podanym adresie email.');
+    if (!target) throw new HttpError(404, 'Nie znaleziono użytkownika o podanym adresie email.');
 
     // 3. Sprawdzamy czy już nie jest w zespole (żeby uniknąć błędu duplicate key)
     const { data: existing } = await supabaseAdmin
@@ -39,13 +40,13 @@ export class TeamService {
       .maybeSingle();
 
     if (existing) {
-      if (existing.status === 'pending') throw new Error('Użytkownik ma już oczekujące zaproszenie.');
-      throw new Error('Użytkownik jest już członkiem tego zespołu.');
+      if (existing.status === 'pending') throw new HttpError(400, 'Użytkownik ma już oczekujące zaproszenie.');
+      throw new HttpError(400, 'Użytkownik jest już członkiem tego zespołu.');
     }
 
     // 4. Logika hierarchii: Root > Admin > Moderator > User
     const rolesOrder: { [key: string]: number } = { 'root': 3, 'admin': 2, 'moderator': 1, 'user': 0 };
-    const inviterRole = inviter?.role || 'user';
+    const inviterRole = inviter.role || 'user';
     const targetRole = target?.role || 'user';
     
     let status = 'pending';
@@ -85,21 +86,23 @@ export class TeamService {
       .eq('id', teamId)
       .single();
 
-    if (!team) throw new Error('Nie znaleziono zespołu.');
+    if (!team) throw new HttpError(404, 'Nie znaleziono zespołu.');
 
     // 2. Logika uprawnień
     if (userRole === 'root') {
       // Root może wszystko
+    } else if (userRole === 'admin' && team.owner_id === userId) {
+      // Admin może usuwać własne zespoły
     } else if (userRole === 'admin') {
       // Admin może wszystko, chyba że właściciel to Root lub Admin
       const { data: owner } = await supabaseAdmin.from('profiles').select('role').eq('id', team.owner_id).single();
-      if (owner?.role === 'root') throw new Error('Admin nie może usuwać zasobów Roota.');
-      if (owner?.role === 'admin') throw new Error('Admin nie może usuwać zasobów Admina.');
+      if (owner?.role === 'root') throw new HttpError(403, 'Admin nie może usuwać zasobów Roota.');
+      if (owner?.role === 'admin') throw new HttpError(403, 'Admin nie może usuwać zasobów Admina.');
     } else if (userRole === 'moderator') {
       // Moderator może tylko swoje
-      if (team.owner_id !== userId) throw new Error('Moderator może usuwać tylko swoje zespoły.');
+      if (team.owner_id !== userId) throw new HttpError(403, 'Moderator może usuwać tylko swoje zespoły.');
     } else {
-      throw new Error('Brak uprawnień do usuwania zespołu.');
+      throw new HttpError(403, 'Brak uprawnień do usuwania zespołu.');
     }
 
     return await this.teamRepo.deleteTeam(teamId);
@@ -112,8 +115,8 @@ export class TeamService {
       supabaseAdmin.from('profiles').select('role').eq('id', targetUserId).single()
     ]);
 
-    if (!team) throw new Error('Zespół nie istnieje.');
-    if (!targetProfile) throw new Error('Użytkownik nie istnieje.');
+    if (!team) throw new HttpError(404, 'Zespół nie istnieje.');
+    if (!targetProfile) throw new HttpError(404, 'Użytkownik nie istnieje.');
 
     const targetRole = targetProfile.role || 'user';
     const rolesOrder: { [key: string]: number } = { 'root': 3, 'admin': 2, 'moderator': 1, 'user': 0 };
@@ -122,17 +125,17 @@ export class TeamService {
     if (requesterRole === 'root') {
       // Root może usuwać każdego
     } else if (requesterRole === 'admin') {
-      // Admin nie może usuwać Roota ani Admina
-      if (['root', 'admin'].includes(targetRole)) {
-        throw new Error('Admin nie może usuwać Admina ani Roota.');
+      // Admin nie może usuwać Roota ani innego Admina (siebie może)
+      if (requesterId !== targetUserId && ['root', 'admin'].includes(targetRole)) {
+        throw new HttpError(403, 'Admin nie może usuwać Admina ani Roota.');
       }
     } else if (requesterRole === 'moderator') {
       // Moderator może usuwać tylko jeśli jest właścicielem zespołu i target ma niższą/równą rangę (ale nie admin/root)
-      if (team.owner_id !== requesterId) throw new Error('Tylko właściciel zespołu może usuwać członków.');
-      if (rolesOrder[targetRole] >= 2) throw new Error('Moderator nie może usuwać Admina ani Roota.');
+      if (team.owner_id !== requesterId) throw new HttpError(403, 'Tylko właściciel zespołu może usuwać członków.');
+      if (rolesOrder[targetRole] >= 2) throw new HttpError(403, 'Moderator nie może usuwać Admina ani Roota.');
     } else {
       // Zwykły użytkownik może usunąć tylko siebie samego
-      if (requesterId !== targetUserId) throw new Error('Brak uprawnień.');
+      if (requesterId !== targetUserId) throw new HttpError(403, 'Brak uprawnień.');
     }
 
     return await this.teamRepo.deleteMember(teamId, targetUserId);

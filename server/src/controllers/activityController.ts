@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ActivityService } from '../services/activityService';
 import { supabaseAdmin } from '../config/supabase';
+import { sendError } from '../utils/httpError';
 
 const activityService = new ActivityService();
 
@@ -10,7 +11,7 @@ export class ActivityController {
       const history = await activityService.getHistory(supabaseAdmin);
       res.json(history);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      sendError(res, error);
     }
   }
 }

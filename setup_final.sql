@@ -1,4 +1,6 @@
 -- 🚀 MINI JIRA SAAS - FULL DATABASE SETUP (ETAP 4)
+-- Skrypt można uruchamiać wielokrotnie (Supabase -> SQL Editor), także na istniejącej bazie:
+-- nie usuwa danych, uzupełnia brakujące kolumny i ustawia od nowa polityki dostępu (RLS).
 
 -- 1. PROFILES
 create table if not exists profiles (
@@ -66,6 +68,11 @@ alter table tasks add column if not exists deadline date;
 alter table tasks add column if not exists assigned_to uuid references auth.users(id);
 alter table tasks add column if not exists is_approved boolean default false;
 alter table tasks add column if not exists pending_assignee uuid references auth.users(id);
+alter table tasks add column if not exists pending_assignee_name text;
+-- Bez "on delete set null" nie dałoby się usunąć konta, które czeka na przypisanie
+alter table tasks drop constraint if exists tasks_pending_assignee_fkey;
+alter table tasks add constraint tasks_pending_assignee_fkey
+  foreign key (pending_assignee) references auth.users(id) on delete set null;
 
 -- 6. COMMENTS (OPTIONAL FEATURE)
 create table if not exists comments (
@@ -80,14 +87,23 @@ create table if not exists comments (
 create table if not exists messages (
   id uuid default gen_random_uuid() primary key,
   sender_id uuid references auth.users on delete cascade not null,
-  receiver_id uuid references auth.users on delete set null,
-  team_id uuid references teams on delete set null,
+  receiver_id uuid references auth.users on delete cascade,
+  team_id uuid references teams on delete cascade,
   sender_email text,
   content text not null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
 alter table messages add column if not exists sender_email text;
+
+-- WAŻNE: wiadomość bez zespołu i bez odbiorcy to czat ogólny. Dawne "on delete set null" sprawiało,
+-- że po usunięciu zespołu lub konta prywatne wiadomości stawały się publiczne. Teraz są usuwane.
+alter table messages drop constraint if exists messages_receiver_id_fkey;
+alter table messages add constraint messages_receiver_id_fkey
+  foreign key (receiver_id) references auth.users(id) on delete cascade;
+alter table messages drop constraint if exists messages_team_id_fkey;
+alter table messages add constraint messages_team_id_fkey
+  foreign key (team_id) references teams(id) on delete cascade;
 
 -- 7. ACTIVITIES
 create table if not exists activities (
@@ -98,7 +114,10 @@ create table if not exists activities (
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
--- 8. RLS POLICIES (ADVANCED ROLES)
+-- 8. DOSTĘP DO DANYCH (RLS)
+-- Klucz "anon" jest jawny (trafia do przeglądarki), więc każdy może z nim pytać bazę bezpośrednio.
+-- Dlatego klient może tylko czytać to, co wolno mu zobaczyć, i zmienić własne full_name.
+-- Wszystkie zapisy idą przez backend (klucz service_role), który sam sprawdza uprawnienia.
 alter table profiles enable row level security;
 alter table teams enable row level security;
 alter table team_members enable row level security;
@@ -108,139 +127,91 @@ alter table comments enable row level security;
 alter table messages enable row level security;
 alter table activities enable row level security;
 
--- PROFILES: Everyone can see, only owner or admin can update
-drop policy if exists "Profiles are public" on profiles;
-drop policy if exists "Users can update own profile" on profiles;
-create policy "Profiles are public" on profiles for select using (true);
-create policy "Users can update own profile" on profiles for update using (auth.uid() = id OR (select role from profiles where id = auth.uid()) in ('root', 'admin'));
+-- Usuwamy wszystkie dotychczasowe polityki tych tabel, żeby nie została żadna stara i zbyt luźna
+do $$
+declare p record;
+begin
+  for p in
+    select policyname, tablename from pg_policies
+    where schemaname = 'public'
+      and tablename in ('profiles', 'teams', 'team_members', 'projects', 'tasks', 'comments', 'messages', 'activities')
+  loop
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end;
+$$;
 
--- TEAMS:
--- Admin/Root sees all. Others see what they own or what they are members of.
-drop policy if exists "Team view policy" on teams;
-create policy "Team view policy" on teams for select using (
-  (select (role in ('root', 'admin')) from profiles where id = auth.uid()) OR
-  auth.uid() = owner_id OR
-  id in (select team_id from team_members where user_id = auth.uid() and status = 'accepted')
+revoke insert, update, delete, truncate
+  on profiles, teams, team_members, projects, tasks, comments, messages, activities
+  from anon, authenticated;
+grant update (full_name) on profiles to authenticated;
+
+-- Funkcje pomocnicze: "security definer" omija RLS, dzięki czemu polityki się nie zapętlają.
+-- Każda mówi wyłącznie o użytkowniku, który wykonuje zapytanie.
+create or replace function public.my_role()
+returns text language sql stable security definer set search_path = public as $$
+  select role from profiles where id = auth.uid()
+$$;
+
+create or replace function public.can_view_team(p_team uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(my_role() in ('root', 'admin'), false)
+    or exists (select 1 from teams where id = p_team and owner_id = auth.uid())
+    or exists (select 1 from team_members where team_id = p_team and user_id = auth.uid() and status = 'accepted')
+$$;
+
+create or replace function public.can_view_project(p_project uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(my_role() in ('root', 'admin'), false)
+    or exists (
+      select 1 from projects p
+      where p.id = p_project
+        and (p.owner_id = auth.uid() or (p.team_id is not null and exists (
+          select 1 from team_members m
+          where m.team_id = p.team_id and m.user_id = auth.uid() and m.status = 'accepted')))
+    )
+$$;
+
+create policy "Profiles view" on profiles for select using (auth.uid() is not null);
+create policy "Profiles update own" on profiles for update
+  using (auth.uid() = id)
+  with check (auth.uid() = id);
+create policy "Teams view" on teams for select using (can_view_team(id));
+create policy "Team members view" on team_members for select using (auth.uid() = user_id or can_view_team(team_id));
+create policy "Projects view" on projects for select using (can_view_project(id));
+create policy "Tasks view" on tasks for select using (can_view_project(project_id));
+create policy "Comments view" on comments for select using (
+  exists (select 1 from tasks t where t.id = task_id and can_view_project(t.project_id))
 );
-
--- TEAM_MEMBERS:
--- Bez rekurencji: nie odwołujemy się do team_members w polisie dla team_members
--- Rola pochodzi z profilu, nie z team_members
-drop policy if exists "Team members view" on team_members;
-drop policy if exists "Team members insert" on team_members;
-drop policy if exists "Team members update" on team_members;
-drop policy if exists "Team members delete" on team_members;
-
-create policy "Team members view" on team_members for select using (
-  (select role from profiles where id = auth.uid()) in ('root', 'admin') OR
-  auth.uid() = user_id OR
-  team_id in (select id from teams where owner_id = auth.uid())
-);
-
--- INSERT: Tylko Admin i Moderator mogą dodawać członków do zespołu
-create policy "Team members insert" on team_members for insert with check (
-  (select role from profiles where id = auth.uid()) in ('admin', 'moderator') OR
-  team_id in (select id from teams where owner_id = auth.uid())
-);
-
--- UPDATE: Tylko Admin/Moderator mogą zmieniać status (accepted/pending)
--- Zapobieganie eskalacji: user nie może sam sobie zmienić statusu na accepted
-create policy "Team members update" on team_members for update using (
-  (select role from profiles where id = auth.uid()) in ('admin', 'moderator') OR
-  team_id in (select id from teams where owner_id = auth.uid())
-);
-
--- DELETE: Tylko Admin/Moderator mogą usuwać członków
-create policy "Team members delete" on team_members for delete using (
-  (select role from profiles where id = auth.uid()) in ('admin', 'moderator') OR
-  team_id in (select id from teams where owner_id = auth.uid())
-);
-
--- PROJECTS: 
--- Admin sees all. Others see what they own or what's in their team (accepted status only).
-drop policy if exists "Project view policy" on projects;
-create policy "Project view policy" on projects for select using (
-  (select (role in ('root', 'admin')) from profiles where id = auth.uid()) OR
-  auth.uid() = owner_id OR 
-  team_id in (
-    select tm.team_id from team_members tm
-    where tm.user_id = auth.uid() and tm.status = 'accepted'
+-- Czat ogólny widzą zalogowani, prywatny nadawca i odbiorca, zespołowy członkowie zespołu
+create policy "Messages view" on messages for select using (
+  auth.uid() is not null and (
+    (team_id is null and receiver_id is null)
+    or auth.uid() in (sender_id, receiver_id)
+    or (team_id is not null and can_view_team(team_id))
   )
 );
+-- Historię czytają tylko root, admin i moderator (z wymagań)
+create policy "Activities view" on activities for select using (my_role() in ('root', 'admin', 'moderator'));
 
--- Admin and Moderator can create.
-drop policy if exists "Project insert policy" on projects;
-create policy "Project insert policy" on projects for insert with check (
-  true
-);
+-- Druga blokada roli: nawet gdyby ktoś przywrócił prawo zapisu, klient nie zmieni swojej roli
+create or replace function public.prevent_client_role_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.role is distinct from old.role and coalesce(auth.role(), '') in ('anon', 'authenticated') then
+    raise exception 'Zmiana roli jest niedozwolona z poziomu klienta.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_prevent_role_change on public.profiles;
+create trigger profiles_prevent_role_change before update on public.profiles
+  for each row execute function public.prevent_client_role_change();
 
--- UPDATE: Tylko Admin/Moderator
-drop policy if exists "Project update policy" on projects;
-create policy "Project update policy" on projects for update using (
-  (select role from profiles where id = auth.uid()) = 'admin' OR auth.uid() = owner_id
-);
-
--- Only Admin or Owner can delete.
-drop policy if exists "Project delete policy" on projects;
-create policy "Project delete policy" on projects for delete using (
-  (select role from profiles where id = auth.uid()) = 'admin' OR auth.uid() = owner_id
-);
-
--- TASKS:
--- SELECT: Admin widzi wszystko, zwykły user tylko zadania w swoich projektach
-drop policy if exists "Task view policy" on tasks;
-create policy "Task view policy" on tasks for select using (
-  (select (role in ('root', 'admin')) from profiles where id = auth.uid()) OR
-  project_id in (
-    select p.id from projects p
-    where p.owner_id = auth.uid()
-       or p.team_id in (select tm.team_id from team_members tm where tm.user_id = auth.uid() and tm.status = 'accepted')
-  )
-);
-
--- INSERT: Tylko Admin/Moderator mogą tworzyć zadania
-drop policy if exists "Task insert policy" on tasks;
-create policy "Task insert policy" on tasks for insert with check (
-  true
-);
-
--- UPDATE: Tylko Admin/Moderator mogą zmieniać zadania, lub osoba przypisana może zmienić status
--- WAŻNE: zwykły user NIE MOŻE przypisywać sobie wyższych rang ani przypisywać innych
-drop policy if exists "Task update policy" on tasks;
-create policy "Task update policy" on tasks for update using (
-  (select role from profiles where id = auth.uid()) in ('admin', 'moderator') OR
-  auth.uid() = assigned_to
-);
-
--- DELETE: Tylko Admin/Moderator
-drop policy if exists "Task delete policy" on tasks;
-create policy "Task delete policy" on tasks for delete using (
-  (select role from profiles where id = auth.uid()) in ('admin', 'moderator')
-);
-
--- COMMENTS:
-drop policy if exists "Comment view" on comments;
-drop policy if exists "Comment insert" on comments;
-drop policy if exists "Comment delete" on comments;
-create policy "Comment view" on comments for select using (true);
-create policy "Comment insert" on comments for insert with check (auth.uid() = user_id);
-create policy "Comment delete" on comments for delete using (auth.uid() = user_id OR (select role from profiles where id = auth.uid()) = 'admin');
-
--- MESSAGES:
-drop policy if exists "Messages view" on messages;
-drop policy if exists "Messages insert" on messages;
-drop policy if exists "Messages delete" on messages;
-create policy "Messages view" on messages for select using (auth.uid() is not null);
-create policy "Messages insert" on messages for insert with check (auth.uid() = sender_id);
-create policy "Messages delete" on messages for delete using (auth.uid() = sender_id);
-
--- ACTIVITIES: Tylko Admin i Moderator mogą czytać historię (z wymagań)
-drop policy if exists "Activities view" on activities;
-drop policy if exists "Activities insert" on activities;
-create policy "Activities view" on activities for select using (
-  (select role from profiles where id = auth.uid()) in ('admin', 'moderator')
-);
-create policy "Activities insert" on activities for insert with check (true);
+-- Bucket na załączniki zadań (zapisuje do niego tylko backend)
+insert into storage.buckets (id, name, public)
+values ('attachments', 'attachments', true)
+on conflict (id) do nothing;
 
 -- 9. HELPER FUNCTIONS
 -- Function to automatically create a profile on signup
@@ -251,7 +222,7 @@ begin
   values (new.id, new.email, 'user');
   return new;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = public;
 
 -- Trigger for new user
 drop trigger if exists on_auth_user_created on auth.users;

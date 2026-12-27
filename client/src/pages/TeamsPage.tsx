@@ -233,8 +233,8 @@ const TeamsPage: React.FC = () => {
                   )}
                 </div>
                 
-                {/* Sekcja zapraszania dostępna dla ROOT, ADMIN, MODERATOR */}
-                {['root', 'admin', 'moderator'].includes(currentUser?.role) && (
+                {/* Sekcja zapraszania dostępna dla ROOT, ADMIN, MODERATOR i właściciela zespołu */}
+                {(['root', 'admin', 'moderator'].includes(currentUser?.role) || team.owner_id === currentUser?.id) && (
                   <div className="invite-box mt-4" style={{ display: 'flex', gap: '10px', marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
                     <input 
                       type="email" 

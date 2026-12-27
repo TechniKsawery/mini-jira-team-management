@@ -2,7 +2,9 @@ import axios from 'axios';
 import { supabase } from '../supabaseClient';
 
 // TU USTALAMY ADRES NASZEGO SERWERA BACKENDOWEGO
-const API_URL = 'http://localhost:5000/api';
+// Lokalnie wystarczy wartość domyślna; po wdrożeniu ustaw VITE_API_URL (adres serwera bez /api).
+export const SERVER_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const API_URL = `${SERVER_URL}/api`;
 
 // TU TWORZYMY INSTANCJĘ AXIOSA, KTÓRA BĘDZIE NASZYM "KURIEREM" DO API
 const api = axios.create({

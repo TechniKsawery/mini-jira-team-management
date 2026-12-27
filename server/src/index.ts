@@ -12,12 +12,18 @@ import uploadRoutes from './routes/uploadRoutes';
 import activityRoutes from './routes/activityRoutes';
 import userRoutes from './routes/userRoutes';
 import messageRoutes from './routes/messageRoutes';
+import { sendError } from './utils/httpError';
+
+// Adres frontendu; bez ustawienia (demo) API przyjmuje żądania z każdej strony.
+// Sesja jest w nagłówku Authorization, nie w ciasteczku, więc obca strona i tak jej nie użyje.
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || '*';
 
 const app = express();
+app.disable('x-powered-by');
 const httpServer = createServer(app); // TWORZYMY SERWER HTTP DLA SOCKET.IO
 const io = new Server(httpServer, {
   cors: {
-    origin: '*', // W produkcji ustaw konkretny adres frontendu
+    origin: CLIENT_ORIGIN,
     methods: ['GET', 'POST']
   }
 });
@@ -26,7 +32,7 @@ const PORT = process.env.PORT || 5000;
 
 // --- MIDDLEWARES ---
 app.use(cors({
-  origin: '*',
+  origin: CLIENT_ORIGIN,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
@@ -36,9 +42,12 @@ app.use((req, res, next) => {
   next();
 });
 
-import { registerChatHandlers } from './socketHandlers/chatHandler';
+import { registerChatHandlers, socketAuthMiddleware } from './socketHandlers/chatHandler';
 
 // --- SOCKET.IO LOGIC ---
+// Każde połączenie musi przedstawić ważny token Supabase (handshake.auth.token)
+io.use(socketAuthMiddleware);
+
 io.on('connection', (socket) => {
   console.log(`Użytkownik połączony: ${socket.id}`);
 
@@ -67,6 +76,15 @@ app.use('/api/messages', messageRoutes);
 
 app.get('/', (req, res) => {
   res.send('API Mini Jira SaaS (Etap 4) działa!');
+});
+
+// Nieznany adres i nieobsłużone błędy (np. zepsuty JSON) zwracają JSON zamiast strony HTML
+app.use((_req, res) => {
+  res.status(404).json({ error: 'Nie znaleziono.' });
+});
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(err);
+  sendError(res, err);
 });
 
 // WAŻNE: ODPALAMY httpServer ZAMIAST app

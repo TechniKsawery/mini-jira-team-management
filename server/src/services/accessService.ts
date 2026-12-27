@@ -14,7 +14,7 @@ export const isPrivileged = (role: string) => ['root', 'admin', 'moderator'].inc
 export const isTeamMember = async (userId: string, teamId: string): Promise<boolean> => {
   const { data: membership, error } = await supabaseAdmin
     .from('team_members')
-    .select('id')
+    .select('user_id')
     .eq('team_id', teamId)
     .eq('user_id', userId)
     .eq('status', 'accepted')

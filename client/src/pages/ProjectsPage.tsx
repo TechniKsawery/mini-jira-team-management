@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { projectService, teamService } from '../services/apiService';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
+import toast from 'react-hot-toast';
+import { serverError } from '../services/errors';
 import type { Project, Team } from '../types';
 
 export default function ProjectsPage() {
@@ -85,8 +87,8 @@ export default function ProjectsPage() {
       setDescription('');
       setSelectedTeamId('');
       loadProjects();
-    } catch {
-      alert("Błąd zapisu projektu");
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd zapisu projektu');
     }
   };
 
@@ -103,8 +105,8 @@ export default function ProjectsPage() {
     try {
       await projectService.deleteProject(id);
       loadProjects();
-    } catch {
-      alert("Błąd usuwania projektu");
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd usuwania projektu');
     }
   };
 
@@ -113,7 +115,7 @@ export default function ProjectsPage() {
       <h1>Moje Projekty</h1>
       {roleLoading && <p>Sprawdzanie uprawnień...</p>}
 
-      {/* FORMULARZ (DODAWANIE / EDYCJA) - DOSTĘPNY DLA WSZYSTKICH DLA CELÓW TESTOWYCH */}
+      {/* FORMULARZ (DODAWANIE / EDYCJA) */}
       {!roleLoading && (
         <div className="card" style={{ marginBottom: '2rem' }}>
           <h3>{editingId ? 'Edytuj Projekt' : 'Nowy Projekt'}</h3>
@@ -138,7 +140,6 @@ export default function ProjectsPage() {
               <select
                 value={selectedTeamId}
                 onChange={e => setSelectedTeamId(e.target.value)}
-                style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-color)' }}
               >
                 <option value="">Brak zespołu (prywatny)</option>
                 {userTeams.map(team => (

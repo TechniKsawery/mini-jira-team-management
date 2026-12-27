@@ -1,5 +1,12 @@
 # 🚀 Mini Jira SaaS - Professional Team Management System
 
+[![CI](https://github.com/TechniKsawery/mini-jira-team-management/actions/workflows/ci.yml/badge.svg)](https://github.com/TechniKsawery/mini-jira-team-management/actions/workflows/ci.yml)
+
+> 🔗 **Live demo / Demo na żywo:** https://techniksawery.github.io/mini-jira-team-management/
+>
+> **EN:** The demo runs without a server: an in-browser mock reproduces Supabase, the API rules (roles, teams, task approval) and the live chat. Pick a demo account on the login screen.
+> **PL:** Demo działa bez serwera: atrapa w przeglądarce odtwarza Supabase, reguły API (role, zespoły, zatwierdzanie zadań) i czat na żywo. Na ekranie logowania wybierz konto demo.
+
 Recruitment project (Stage 4) that meets 100% of the mandatory requirements and all additional requirements.
 
 ## 🛠️ Technology Stack
@@ -48,6 +55,8 @@ A professional layered architecture was used:
 1. Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env.local`, then fill in the Supabase keys. The server does not start without all three.
 2. In the main folder run `npm install`, then `npm run dev`
 3. Open `http://localhost:5173`
+
+To try the app without Supabase: `VITE_DEMO=true npm run dev -w client`.
 
 ### Database Setup
 Run the `setup_final.sql` script in the Supabase SQL editor to prepare the table structure, the file bucket and security policies (RLS). It can be run again on an existing database: data stays, access policies are set anew.
@@ -112,6 +121,8 @@ Zastosowano profesjonalną strukturę warstwową (Layered Architecture):
 1. Skopiuj `server/.env.example` jako `server/.env` oraz `client/.env.example` jako `client/.env.local` i uzupełnij klucze Supabase. Bez wszystkich trzech serwer nie wystartuje.
 2. W głównym folderze uruchom `npm install`, a potem `npm run dev`
 3. Otwórz `http://localhost:5173`
+
+Aby wypróbować aplikację bez Supabase: `VITE_DEMO=true npm run dev -w client`.
 
 ### Konfiguracja Bazy Danych
 Wykonaj skrypt `setup_final.sql` w edytorze SQL Supabase, aby przygotować strukturę tabel, miejsce na pliki i polityki bezpieczeństwa (RLS). Skrypt można uruchomić ponownie na istniejącej bazie: dane zostają, a polityki dostępu są ustawiane od nowa.

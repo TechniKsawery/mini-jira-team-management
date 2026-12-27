@@ -31,7 +31,6 @@ const TeamsPage: React.FC = () => {
         teamsData.map(async (t: Team) => {
           try {
             const members = await teamService.getMembers(t.id);
-            console.log(`[TeamsPage] Członkowie dla zespołu ${t.id}:`, members);
             return {
               ...t,
               members: Array.isArray(members) ? members : []
@@ -68,8 +67,8 @@ const TeamsPage: React.FC = () => {
       setNewTeamName('');
       toast.success('Zespół utworzony!');
       loadTeamsData();
-    } catch {
-      toast.error('Błąd tworzenia zespołu');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd tworzenia zespołu');
     }
   };
 
@@ -91,8 +90,8 @@ const TeamsPage: React.FC = () => {
       await teamService.acceptInvitation(teamId);
       toast.success('Dołączono do zespołu!');
       loadTeamsData();
-    } catch {
-      toast.error('Błąd akceptacji');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd akceptacji');
     }
   };
 
@@ -136,7 +135,7 @@ const TeamsPage: React.FC = () => {
       )}
       {/* SEKCJA ZAPROSZEŃ */}
       {invitations.length > 0 && (
-        <div className="card mb-8" style={{ border: '2px solid var(--primary-color)', background: 'var(--bg-card)' }}>
+        <div className="card mb-8" style={{ border: '2px solid var(--primary)', background: 'var(--card-bg)' }}>
           <h3 className="flex items-center gap-2 mb-4">
             <Mail className="text-primary" /> Otrzymane Zaproszenia
           </h3>
@@ -182,7 +181,7 @@ const TeamsPage: React.FC = () => {
             </div>
           ) : (
             teams.map((team) => (
-              <div key={team.id} className="team-card card mb-4" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
+              <div key={team.id} className="team-card card mb-4" style={{ background: 'var(--card-bg)', border: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <h3 style={{ margin: 0 }}>{team.name}</h3>
                     {/* PRZYCISK USUWANIA ZESPOŁU */}
@@ -202,7 +201,7 @@ const TeamsPage: React.FC = () => {
                     Utworzono: {new Date(team.created_at).toLocaleDateString()}
                   </span>
 
-                <div className="members-list mt-4" style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                <div className="members-list mt-4" style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
                   <h4 style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>Członkowie ({team.members?.length || 0}):</h4>
                   {Array.isArray(team.members) && team.members.length > 0 ? (
                     team.members.map((m: Member) => (
@@ -210,7 +209,7 @@ const TeamsPage: React.FC = () => {
                         <span className={m.status === 'pending' ? 'text-muted' : ''}>
                           {m.profiles?.full_name || m.profiles?.email}
                           {m.profiles?.full_name && m.profiles?.email ? ` (${m.profiles?.email})` : ''}
-                          {m.status === 'pending' && <span style={{ fontSize: '0.7rem' }}>(oczekuje)</span>}
+                          {m.status === 'pending' && <span style={{ fontSize: '0.7rem' }}> (oczekuje)</span>}
                         </span>
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                           <span className="badge" style={{ fontSize: '0.7rem', opacity: 0.8 }}>
@@ -239,7 +238,7 @@ const TeamsPage: React.FC = () => {
                 
                 {/* Sekcja zapraszania dostępna dla ROOT, ADMIN, MODERATOR i właściciela zespołu */}
                 {(['root', 'admin', 'moderator'].includes(currentUser?.role ?? '') || team.owner_id === currentUser?.id) && (
-                  <div className="invite-box mt-4" style={{ display: 'flex', gap: '10px', marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                  <div className="invite-box mt-4" style={{ display: 'flex', gap: '10px', marginTop: '1.5rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
                     <input 
                       type="email" 
                       placeholder="Email użytkownika..." 

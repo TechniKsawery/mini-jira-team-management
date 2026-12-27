@@ -42,14 +42,14 @@ function App() {
     <div className="container">
       <div style={{ padding: '2rem', background: '#fff6f6', borderRadius: 8 }}>
         <h2 style={{ color: 'var(--error)' }}>Brakuje konfiguracji Supabase</h2>
-        <p>Skopiuj plik <strong>.env.example</strong> do <strong>client/.env.local</strong> i uzupełnij <code>VITE_SUPABASE_URL</code> oraz <code>VITE_SUPABASE_ANON_KEY</code>, następnie uruchom serwer deweloperski ponownie.</p>
+        <p>Skopiuj plik <strong>client/.env.example</strong> jako <strong>client/.env.local</strong> i uzupełnij <code>VITE_SUPABASE_URL</code> oraz <code>VITE_SUPABASE_ANON_KEY</code>, następnie uruchom serwer deweloperski ponownie.</p>
       </div>
     </div>
   );
 
   return (
     <SocketProvider userId={session?.user?.id}>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Toaster />
         <Routes>
           <Route path="/login" element={!session ? <LoginPage /> : <Navigate to="/projects" />} />

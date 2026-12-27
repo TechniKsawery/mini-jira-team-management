@@ -23,13 +23,13 @@ export const taskSchema = z.object({
 export const taskUpdateSchema = taskSchema.partial();
 
 export const teamSchema = z.object({
-  name: z.string().trim().min(2, 'Nazwa zespolu jest wymagana').max(100)
+  name: z.string().trim().min(2, 'Nazwa zespołu jest wymagana').max(100)
 });
 
 export const inviteSchema = z.object({
-  email: z.email('Nieprawidlowy email')
+  email: z.email('Nieprawidłowy email')
 });
 
 export const commentSchema = z.object({
-  content: z.string().trim().min(1, 'Tresc jest wymagana').max(2000)
+  content: z.string().trim().min(1, 'Treść jest wymagana').max(2000)
 });

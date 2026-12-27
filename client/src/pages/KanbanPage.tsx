@@ -1,11 +1,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { taskService, projectService, uploadService, commentService } from '../services/apiService';
+import { taskService, projectService, teamService, uploadService, commentService } from '../services/apiService';
 import { Paperclip, MessageSquare, Trash2, Send } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import { serverError } from '../services/errors';
 import type { Comment, Member, Project, Task } from '../types';
+
+const PRIORITY_LABELS: Record<string, string> = { low: 'niski', medium: 'średni', high: 'wysoki' };
+
+// Załączniki są dopisywane do opisu jako „📎 [nazwa](adres)”
+const ATTACHMENT = /📎 \[([^\]]+)\]\((https?:[^\s)]+|data:[^\s)]+)\)/g;
+
+function TaskDescription({ text }: { text: string }) {
+  const plain = text.replace(ATTACHMENT, '').trim();
+  return (
+    <>
+      {plain && <p className="task-desc">{plain}</p>}
+      {[...text.matchAll(ATTACHMENT)].map(([, name, url], i) => (
+        <a key={i} href={url} download={name} target="_blank" rel="noreferrer" className="task-attachment">📎 {name}</a>
+      ))}
+    </>
+  );
+}
 
 export default function KanbanPage() {
   const { projectId } = useParams();
@@ -50,7 +67,6 @@ export default function KanbanPage() {
 
       // Jeśli projekt ma przypisany zespół, pobieramy jego członków
       if (pData.team_id) {
-        const { teamService } = await import('../services/apiService');
         const members = await teamService.getMembers(pData.team_id);
         const accepted = (members || []).filter((m: Member) => m.status === 'accepted');
         setTeamMembers(accepted);
@@ -81,12 +97,12 @@ export default function KanbanPage() {
     if (!projectId || !newTaskTitle.trim()) return;
 
     if (!newTaskAssigned) {
-      alert('Wybierz osobe z listy.');
+      toast.error('Wybierz osobę z listy.');
       return;
     }
 
     if (newTaskDeadline && newTaskDeadline < today) {
-      alert("Termin nie może być datą z przeszłości!");
+      toast.error('Termin nie może być datą z przeszłości!');
       return;
     }
 
@@ -105,8 +121,8 @@ export default function KanbanPage() {
       setNewTaskPriority('medium');
       setNewTaskDeadline('');
       loadData();
-    } catch {
-      alert("Błąd dodawania zadania");
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd dodawania zadania');
     }
   };
 
@@ -114,8 +130,8 @@ export default function KanbanPage() {
     try {
       await taskService.updateTask(taskId, { status: newStatus });
       loadData();
-    } catch {
-      alert("Błąd zmiany statusu");
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd zmiany statusu');
     }
   };
 
@@ -124,8 +140,8 @@ export default function KanbanPage() {
     try {
       await taskService.deleteTask(taskId);
       loadData();
-    } catch {
-      alert("Błąd usuwania zadania");
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd usuwania zadania');
     }
   };
 
@@ -174,7 +190,7 @@ export default function KanbanPage() {
       toast.success('Komentarz dodany!');
     } catch (err) {
       console.error("Błąd dodawania komentarza", err);
-      toast.error('Błąd: ' + (serverError(err) || 'Tabela comments może nie istnieć'));
+      toast.error('Błąd: ' + (serverError(err) || 'nie udało się dodać komentarza'));
     }
   };
 
@@ -189,8 +205,8 @@ export default function KanbanPage() {
       await taskService.approveTask(taskId);
       toast.success('Zadanie zatwierdzone!');
       loadData();
-    } catch {
-      toast.error('Błąd zatwierdzania');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd zatwierdzania');
     }
   };
 
@@ -199,8 +215,8 @@ export default function KanbanPage() {
       await taskService.approveReassignment(taskId);
       toast.success('Zmiana osoby zatwierdzona!');
       loadData();
-    } catch {
-      toast.error('Błąd zatwierdzania zmiany');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd zatwierdzania zmiany');
     }
   };
 
@@ -236,9 +252,8 @@ export default function KanbanPage() {
               value={newTaskAssigned} 
               onChange={e => setNewTaskAssigned(e.target.value)}
               required
-              style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-color)' }}
             >
-              <option value="" disabled>Wybierz czlonka zespolu...</option>
+              <option value="" disabled>Wybierz członka zespołu...</option>
               {(teamMembers || []).map((m: Member) => (
                 <option key={m.user_id} value={m.user_id}>
                   {(m.profiles?.full_name || m.profiles?.email)} ({m.profiles?.role || 'user'})
@@ -279,9 +294,9 @@ export default function KanbanPage() {
               <div key={t.id} className={`task-card card ${t.priority}`}>
                 <div className="task-header">
                   <h4>{t.title}</h4>
-                  <span className={`priority-badge ${t.priority}`}>{t.priority}</span>
+                  <span className={`priority-badge ${t.priority}`}>{PRIORITY_LABELS[t.priority] ?? t.priority}</span>
                 </div>
-                {t.description && <p className="task-desc">{t.description}</p>}
+                {t.description && <TaskDescription text={t.description} />}
                 
                 {t.is_approved === false && (
                   <div style={{ background: '#fff3cd', color: '#856404', padding: '0.5rem', borderRadius: '4px', fontSize: '0.8rem', marginBottom: '0.5rem' }}>

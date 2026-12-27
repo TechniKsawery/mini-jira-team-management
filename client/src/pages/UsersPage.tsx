@@ -29,7 +29,7 @@ const UsersPage: React.FC = () => {
       const data = await userService.getUsers();
       setUsers(Array.isArray(data) ? data : []);
     } catch (err) {
-      toast.error(serverError(err) || 'Blad ladowania uzytkownikow');
+      toast.error(serverError(err) || 'Błąd ładowania użytkowników');
     } finally {
       setLoading(false);
     }
@@ -98,20 +98,20 @@ const UsersPage: React.FC = () => {
     try {
       const updated = await userService.updateRole(userId, role);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      toast.success('Zmieniono role');
+      toast.success('Zmieniono rolę');
     } catch (err) {
-      toast.error(serverError(err) || 'Blad zmiany roli');
+      toast.error(serverError(err) || 'Błąd zmiany roli');
     }
   };
 
-  if (loading) return <div className="container">Ladowanie uzytkownikow...</div>;
+  if (loading) return <div className="container">Ładowanie użytkowników...</div>;
 
   if (!['root', 'admin'].includes(currentRole)) {
     return (
       <div className="container">
         <div className="card">
-          <h2>Brak uprawnien</h2>
-          <p>Ta sekcja jest dostepna tylko dla administratora i roota.</p>
+          <h2>Brak uprawnień</h2>
+          <p>Ta sekcja jest dostępna tylko dla administratora i roota.</p>
         </div>
       </div>
     );
@@ -120,16 +120,16 @@ const UsersPage: React.FC = () => {
   return (
     <div className="container fade-in">
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <h2>Uzytkownicy aplikacji</h2>
+        <h2>Użytkownicy aplikacji</h2>
         <p style={{ color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-          Lista uzytkownikow z podzialem na role oraz akcje awansu i degradacji.
+          Lista użytkowników z podziałem na role oraz akcje awansu i degradacji.
         </p>
         <div style={{ marginTop: '1rem' }}>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Wyszukaj po nazwie lub emailu..."
-            style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+            style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border)' }}
           />
         </div>
       </div>
@@ -138,8 +138,8 @@ const UsersPage: React.FC = () => {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
             <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>
-                <th style={{ padding: '0.75rem 0.5rem', wordBreak: 'break-word', whiteSpace: 'normal' }}>Uzytkownik</th>
+              <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                <th style={{ padding: '0.75rem 0.5rem', wordBreak: 'break-word', whiteSpace: 'normal' }}>Użytkownik</th>
                 <th style={{ padding: '0.75rem 0.5rem', wordBreak: 'break-word', whiteSpace: 'normal' }}>Rola</th>
                 <th style={{ padding: '0.75rem 0.5rem', wordBreak: 'break-word', whiteSpace: 'normal' }}>Akcje</th>
               </tr>
@@ -148,7 +148,7 @@ const UsersPage: React.FC = () => {
               {filteredUsers.length === 0 && (
                 <tr>
                   <td colSpan={3} style={{ padding: '1rem', color: 'var(--text-muted)', wordBreak: 'break-word', whiteSpace: 'normal' }}>
-                    Brak wynikow.
+                    Brak wyników.
                   </td>
                 </tr>
               )}
@@ -160,7 +160,7 @@ const UsersPage: React.FC = () => {
                     </td>
                   </tr>
                   {group.users.map((u) => (
-                    <tr key={u.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                    <tr key={u.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.75rem 0.5rem', whiteSpace: 'normal', wordBreak: 'break-word' }}>
                         {u.full_name ? (
                           <div style={{ fontWeight: 600 }}>{u.full_name}</div>
@@ -201,7 +201,7 @@ const UsersPage: React.FC = () => {
                               className="btn btn-secondary btn-sm"
                               onClick={() => handleRoleChange(u.id, 'user')}
                             >
-                              Degraduj do usera
+                              Degraduj do użytkownika
                             </button>
                           )}
                         </div>

@@ -96,12 +96,12 @@ const DashboardPage: React.FC = () => {
 
       <div className="charts-container mt-12">
         <div className="chart-box card">
-          <h3>Statusy Zadań (Realne dane)</h3>
+          <h3>Statusy zadań</h3>
           <div style={{ width: '100%', height: 300, minHeight: 300 }}>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={stats}>
-                <XAxis dataKey="name" />
-                <YAxis />
+                <XAxis dataKey="name" interval={0} tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} />
                 <Tooltip />
                 <Bar dataKey="value">
                   {stats.map((entry, index) => (
@@ -114,7 +114,7 @@ const DashboardPage: React.FC = () => {
         </div>
 
         <div className="chart-box card">
-          <h3>Rozkład statusów (%)</h3>
+          <h3>Rozkład statusów</h3>
           <div style={{ width: '100%', height: 300, minHeight: 300 }}>
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>

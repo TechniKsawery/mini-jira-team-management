@@ -108,11 +108,27 @@ alter table comments enable row level security;
 alter table messages enable row level security;
 alter table activities enable row level security;
 
--- PROFILES: Everyone can see, only owner or admin can update
+-- PROFILES: Everyone can see, only owner can update own row (role locked by trigger)
 drop policy if exists "Profiles are public" on profiles;
 drop policy if exists "Users can update own profile" on profiles;
 create policy "Profiles are public" on profiles for select using (true);
-create policy "Users can update own profile" on profiles for update using (auth.uid() = id OR (select role from profiles where id = auth.uid()) in ('root', 'admin'));
+create policy "Users can update own profile" on profiles for update
+  using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+-- Rolę może zmienić tylko backend (service_role) lub admin bazy - nigdy klient (zob. harden_profiles_role.sql)
+create or replace function public.prevent_client_role_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.role is distinct from old.role and coalesce(auth.role(), '') in ('anon', 'authenticated') then
+    raise exception 'Zmiana roli jest niedozwolona z poziomu klienta.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_prevent_role_change on public.profiles;
+create trigger profiles_prevent_role_change before update on public.profiles
+  for each row execute function public.prevent_client_role_change();
 
 -- TEAMS:
 -- Admin/Root sees all. Others see what they own or what they are members of.

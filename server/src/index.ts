@@ -36,9 +36,12 @@ app.use((req, res, next) => {
   next();
 });
 
-import { registerChatHandlers } from './socketHandlers/chatHandler';
+import { registerChatHandlers, socketAuthMiddleware } from './socketHandlers/chatHandler';
 
 // --- SOCKET.IO LOGIC ---
+// Każde połączenie musi przedstawić ważny token Supabase (handshake.auth.token)
+io.use(socketAuthMiddleware);
+
 io.on('connection', (socket) => {
   console.log(`Użytkownik połączony: ${socket.id}`);
 

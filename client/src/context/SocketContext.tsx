@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
+import { supabase } from '../supabaseClient';
 
 interface SocketContextType {
   socket: Socket | null;
@@ -19,7 +20,13 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
     if (!userId) return;
 
     // ŁĄCZYMY SIĘ Z BACKENDEM
-    const newSocket = io('http://localhost:5000');
+    // TOKEN POBIERANY PRZY KAŻDYM (RE)POŁĄCZENIU, ŻEBY ZAWSZE BYŁ ŚWIEŻY
+    const newSocket = io('http://localhost:5000', {
+      auth: async (cb) => {
+        const { data: { session } } = await supabase.auth.getSession();
+        cb({ token: session?.access_token ?? '' });
+      },
+    });
     
     newSocket.on('connect', () => {
       setConnected(true);
@@ -34,6 +41,11 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
         duration: 5000,
         position: 'top-right',
       });
+    });
+
+    newSocket.on('connect_error', (err) => {
+      console.error('Połączenie WebSocket odrzucone:', err.message);
+      setConnected(false);
     });
 
     newSocket.on('disconnect', () => {

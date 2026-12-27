@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
+import { SERVER_URL } from '../services/apiService';
 
 interface SocketContextType {
   socket: Socket | null;
@@ -21,7 +22,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: stri
 
     // ŁĄCZYMY SIĘ Z BACKENDEM
     // TOKEN POBIERANY PRZY KAŻDYM (RE)POŁĄCZENIU, ŻEBY ZAWSZE BYŁ ŚWIEŻY
-    const newSocket = io('http://localhost:5000', {
+    const newSocket = io(SERVER_URL, {
       auth: async (cb) => {
         try {
           const { data: { session } } = await supabase.auth.getSession();

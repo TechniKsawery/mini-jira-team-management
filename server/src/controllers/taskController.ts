@@ -1,30 +1,46 @@
 import { Request, Response } from 'express';
 import { TaskService } from '../services/taskService';
-import { supabaseAdmin } from '../config/supabase';
+import { isPrivileged, isTeamMember, requireAssignable, requireProjectAccess, requireTaskAccess, Requester } from '../services/accessService';
+import { HttpError, sendError } from '../utils/httpError';
 
 const taskService = new TaskService();
+
+// Zatwierdzać mogą root i admin, a moderator tylko w zespole, do którego należy.
+const requireApprover = async (user: Requester, taskId: string) => {
+  if (!isPrivileged(user.role)) throw new HttpError(403, 'Brak uprawnień do zatwierdzania.');
+  const { task, project } = await requireTaskAccess(user, taskId);
+  if (user.role === 'moderator') {
+    if (!project.team_id) throw new HttpError(403, 'Tylko Admin może zatwierdzać w projekcie bez zespołu.');
+    if (!(await isTeamMember(user.id, project.team_id))) {
+      throw new HttpError(403, 'Moderator może zatwierdzać tylko w swoim zespole.');
+    }
+  }
+  return task;
+};
 
 export class TaskController {
   // GET /api/projects/:projectId/tasks
   async getByProject(req: Request, res: Response) {
     try {
       const supabase = (req as any).supabase;
+      await requireProjectAccess((req as any).user, req.params.projectId as string);
       const tasks = await taskService.getTasksByProject(supabase, req.params.projectId as string);
       res.json(tasks);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
   // POST /api/projects/:projectId/tasks
   async create(req: Request, res: Response) {
     try {
-      const userRole = (req as any).user.role;
-      const userId = (req as any).user.id;
       const supabase = (req as any).supabase;
+      const project = await requireProjectAccess((req as any).user, req.params.projectId as string);
+      await requireAssignable(project, req.body.assigned_to);
+      await requireAssignable(project, req.body.pending_assignee);
 
-      // Jeśli nie jest adminem/moderatorem, zadanie wymaga zatwierdzenia
-      const isApproved = ['admin', 'moderator'].includes(userRole);
+      // Jeśli nie jest rootem/adminem/moderatorem, zadanie wymaga zatwierdzenia
+      const isApproved = isPrivileged((req as any).user.role);
       
       const taskData = { 
         ...req.body, 
@@ -35,13 +51,7 @@ export class TaskController {
       const newTask = await taskService.createNewTask(supabase, taskData);
       const io = (req as any).io;
       if (io) {
-        const { data: project } = await supabaseAdmin
-          .from('projects')
-          .select('team_id, name')
-          .eq('id', req.params.projectId)
-          .single();
-
-        if (project?.team_id) {
+        if (project.team_id) {
           io.to(`team_${project.team_id}`).emit('receive_notification', {
             title: 'Zadanie',
             content: `Nowe zadanie w projekcie: ${project.name}`
@@ -57,7 +67,7 @@ export class TaskController {
       }
       res.status(201).json(newTask);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -67,9 +77,16 @@ export class TaskController {
       const userRole = (req as any).user.role;
       const supabase = (req as any).supabase;
       const updateData = { ...req.body };
+      const { task, project } = await requireTaskAccess((req as any).user, req.params.id as string);
+      await requireAssignable(project, updateData.assigned_to);
+      await requireAssignable(project, updateData.pending_assignee);
+
+      if (updateData.status !== undefined && task.is_approved === false && !isPrivileged(userRole)) {
+        throw new HttpError(403, 'Zadanie czeka na zatwierdzenie.');
+      }
 
       // Jeśli użytkownik zmienia osobę przypisaną a nie jest adminem/modem
-      if (updateData.assigned_to !== undefined && !['admin', 'moderator'].includes(userRole)) {
+      if (updateData.assigned_to !== undefined && !isPrivileged(userRole)) {
         // Przenosimy to do pola "pending", żeby admin musiał zaakceptować
         updateData.pending_assignee = updateData.assigned_to;
         delete updateData.assigned_to;
@@ -78,116 +95,53 @@ export class TaskController {
       const updated = await taskService.updateTask(supabase, req.params.id as string, updateData);
       res.json(updated);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
   // POST /api/tasks/:id/approve
   async approve(req: Request, res: Response) {
     try {
-      const userRole = (req as any).user.role;
-      const userId = (req as any).user.id;
       const supabase = (req as any).supabase;
-
-      if (!['root', 'admin', 'moderator'].includes(userRole)) {
-        return res.status(403).json({ error: 'Brak uprawnień do zatwierdzania.' });
-      }
-
-      // Jeśli moderator, sprawdź czy jest w zespole tego zadania
-      if (userRole === 'moderator') {
-        const { data: taskTeam } = await supabase
-          .from('tasks')
-          .select('id, projects(team_id)')
-          .eq('id', req.params.id)
-          .single();
-          
-        const teamId = taskTeam?.projects?.team_id;
-        if (!teamId) {
-          return res.status(403).json({ error: 'Tylko Admin może zatwierdzić zadanie nieprzypisane do zespołu.' });
-        }
-
-        const { data: isMember } = await supabase
-          .from('team_members')
-          .select('*')
-          .eq('team_id', teamId)
-          .eq('user_id', userId)
-          .eq('status', 'accepted')
-          .maybeSingle();
-
-        if (!isMember) {
-          return res.status(403).json({ error: 'Moderator może zatwierdzać tylko zadania w swoim zespole.' });
-        }
-      }
+      await requireApprover((req as any).user, req.params.id as string);
 
       const updated = await taskService.updateTask(supabase, req.params.id as string, { is_approved: true });
       res.json(updated);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
   // POST /api/tasks/:id/approve-reassignment
   async approveReassignment(req: Request, res: Response) {
     try {
-      const userRole = (req as any).user.role;
-      const userId = (req as any).user.id;
       const supabase = (req as any).supabase;
-
-      if (!['root', 'admin', 'moderator'].includes(userRole)) {
-        return res.status(403).json({ error: 'Brak uprawnień do zatwierdzania zmian.' });
-      }
-
-      // Jeśli moderator, sprawdź zespół
-      if (userRole === 'moderator') {
-        const { data: taskTeam } = await supabase
-          .from('tasks')
-          .select('id, projects(team_id)')
-          .eq('id', req.params.id)
-          .single();
-          
-        const teamId = taskTeam?.projects?.team_id;
-        if (!teamId) {
-          return res.status(403).json({ error: 'Tylko Admin może zatwierdzić zmianę w zadaniu bez zespołu.' });
-        }
-
-        const { data: isMember } = await supabase
-          .from('team_members')
-          .select('*')
-          .eq('team_id', teamId)
-          .eq('user_id', userId)
-          .eq('status', 'accepted')
-          .maybeSingle();
-
-        if (!isMember) {
-          return res.status(403).json({ error: 'Moderator może zatwierdzać tylko zmiany w swoim zespole.' });
-        }
-      }
-
-      const { data: currentTask } = await supabase.from('tasks').select('*').eq('id', req.params.id).single();
-
-      if (!currentTask.pending_assignee) {
-        return res.status(400).json({ error: 'Brak oczekującej zmiany osoby.' });
-      }
+      const task = await requireApprover((req as any).user, req.params.id as string);
+      if (!task.pending_assignee) throw new HttpError(400, 'Brak oczekującej zmiany osoby.');
 
       const updated = await taskService.updateTask(supabase, req.params.id as string, {
-        assigned_to: currentTask.pending_assignee,
+        assigned_to: task.pending_assignee,
         pending_assignee: null
       });
-
       res.json(updated);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
   // DELETE /api/tasks/:id
   async delete(req: Request, res: Response) {
     try {
+      const user = (req as any).user;
       const supabase = (req as any).supabase;
+      const { project } = await requireTaskAccess(user, req.params.id as string);
+      if (!isPrivileged(user.role) && project.owner_id !== user.id) {
+        throw new HttpError(403, 'Zadanie może usunąć moderator, admin albo właściciel projektu.');
+      }
       await taskService.deleteTask(supabase, req.params.id as string);
       res.json({ message: 'Zadanie usunięte' });
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 }

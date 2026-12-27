@@ -7,7 +7,8 @@ import toast from 'react-hot-toast';
 const DashboardPage: React.FC = () => {
   const [stats, setStats] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activities, setActivities] = useState<any[]>([]);
+  // null = brak uprawnień do historii (widzą ją root, admin i moderator)
+  const [activities, setActivities] = useState<any[] | null>(null);
   const [summary, setSummary] = useState({ total: 0, inProgress: 0, done: 0 });
 
   useEffect(() => {
@@ -41,8 +42,13 @@ const DashboardPage: React.FC = () => {
         setSummary({ total: allTasks.length, inProgress, done });
 
         // Pobieramy historię aktywności
-        const history = await activityService.getHistory();
-        setActivities(history.slice(0, 10)); // Pokazujemy 10 ostatnich
+        try {
+          const history = await activityService.getHistory();
+          setActivities(history.slice(0, 10)); // Pokazujemy 10 ostatnich
+        } catch (err: any) {
+          if (err.response?.status !== 403) throw err;
+          setActivities(null);
+        }
       } catch (err) {
         console.error(err);
         toast.error('Błąd ładowania danych Dashboardu');
@@ -131,7 +137,7 @@ const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="activity-section card mt-12">
+      {activities && <div className="activity-section card mt-12">
         <h3>Ostatnia aktywność (Historia)</h3>
         <div className="activity-list">
           {activities.length === 0 && <p className="text-muted">Brak zarejestrowanej aktywności.</p>}
@@ -146,7 +152,7 @@ const DashboardPage: React.FC = () => {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
     </div>
   );
 };

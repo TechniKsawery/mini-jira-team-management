@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { CommentService } from '../services/commentService';
 import { ActivityService } from '../services/activityService';
 import { supabaseAdmin } from '../config/supabase';
+import { requireTaskAccess } from '../services/accessService';
+import { sendError } from '../utils/httpError';
 
 const commentService = new CommentService();
 
@@ -9,10 +11,11 @@ export class CommentController {
   async getByTask(req: Request, res: Response) {
     try {
       const { taskId } = req.params;
+      await requireTaskAccess((req as any).user, taskId as string);
       const comments = await commentService.getComments(taskId as string);
       res.json(comments);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -22,6 +25,7 @@ export class CommentController {
       const { content } = req.body;
       const { taskId } = req.params;
       
+      await requireTaskAccess((req as any).user, taskId as string);
       const newComment = await commentService.addComment(taskId as string, userId, content);
       
       // Log activity
@@ -58,7 +62,7 @@ export class CommentController {
 
       res.status(201).json(newComment);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 }

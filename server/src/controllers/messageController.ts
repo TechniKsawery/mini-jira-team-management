@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { MessageService } from '../services/messageService';
+import { sendError } from '../utils/httpError';
 
 const messageService = new MessageService();
 
@@ -10,7 +11,7 @@ export class MessageController {
       const data = await messageService.getGlobalHistory(supabase);
       res.json(data);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -23,7 +24,7 @@ export class MessageController {
       const data = await messageService.getPrivateHistory(supabase, requesterId, otherUserId);
       res.json(data);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 }

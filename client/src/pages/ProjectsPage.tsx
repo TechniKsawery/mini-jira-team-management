@@ -93,6 +93,7 @@ export default function ProjectsPage() {
     setEditingId(p.id);
     setName(p.name);
     setDescription(p.description || '');
+    setSelectedTeamId(p.team_id || ''); // inaczej zapis odpiąłby projekt od zespołu
     window.scrollTo(0, 0); // Przewiń do formularza
   };
 
@@ -149,7 +150,7 @@ export default function ProjectsPage() {
                 {editingId ? 'Zapisz zmiany' : 'Dodaj Projekt'}
               </button>
               {editingId && (
-                <button type="button" className="btn btn-secondary" onClick={() => { setEditingId(null); setName(''); setDescription(''); }}>
+                <button type="button" className="btn btn-secondary" onClick={() => { setEditingId(null); setName(''); setDescription(''); setSelectedTeamId(''); }}>
                   Anuluj
                 </button>
               )}

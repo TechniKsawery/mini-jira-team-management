@@ -1,21 +1,19 @@
-import { SupabaseClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '../config/supabase';
 
 export class StorageService {
   private bucketName = 'attachments';
 
   // WYSYŁANIE PLIKU DO BAZY
-  async uploadFile(supabase: SupabaseClient, path: string, fileBuffer: Buffer, contentType: string) {
-    const { data, error } = await supabase.storage
+  // Zapis idzie kluczem serwera: bucket nie potrzebuje wtedy polityk zapisu dla klientów.
+  async uploadFile(path: string, fileBuffer: Buffer, contentType: string) {
+    const { data, error } = await supabaseAdmin.storage
       .from(this.bucketName)
-      .upload(path, fileBuffer, {
-        contentType,
-        upsert: true
-      });
+      .upload(path, fileBuffer, { contentType, upsert: false });
 
     if (error) throw error;
-    
+
     // POBIERANIE PUBLICZNEGO ADRESU URL
-    const { data: { publicUrl } } = supabase.storage
+    const { data: { publicUrl } } = supabaseAdmin.storage
       .from(this.bucketName)
       .getPublicUrl(path);
 

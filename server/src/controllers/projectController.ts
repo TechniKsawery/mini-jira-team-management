@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { ProjectService } from '../services/projectService';
 import { ActivityService } from '../services/activityService';
+import { requireProjectAccess, requireTeamAccess } from '../services/accessService';
+import { sendError } from '../utils/httpError';
 
 // TU TWORZYMY INSTANCJĘ SERWISU, KTÓRY WYKONA DLA NAS BRUDNĄ ROBOTĘ (LOGIKĘ)
 const projectService = new ProjectService();
@@ -16,8 +18,7 @@ export class ProjectController {
       const projects = await projectService.listUserProjects(supabase, userId);
       res.json(projects);
     } catch (err: any) {
-      console.error('[ProjectController.getAll] ERROR:', err);
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -29,6 +30,8 @@ export class ProjectController {
       const supabase = (req as any).supabase;
       const { name, description, team_id } = req.body;
       
+      if (team_id) await requireTeamAccess((req as any).user, team_id);
+
       // TU PRZEKAZUJEMY DANE DO SERWISU, ŻEBY STWORZYŁ WPIS W BAZIE
       const newProject = await projectService.createNewProject(supabase, name, description, userId, team_id);
       
@@ -57,19 +60,17 @@ export class ProjectController {
       // TU POTWIERDZAMY FRONTENDOWI, ŻE SIĘ UDAŁO (STATUS 201 - CREATED)
       res.status(201).json(newProject);
     } catch (err: any) {
-      console.error('[ProjectController.create] CRITICAL ERROR:', err);
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
   // GET /api/projects/:id
   async getOne(req: Request, res: Response) {
     try {
-      const supabase = (req as any).supabase;
-      const project = await projectService.getProject(supabase, req.params.id as string);
+      const project = await requireProjectAccess((req as any).user, req.params.id as string);
       res.json(project);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -79,10 +80,11 @@ export class ProjectController {
       const supabase = (req as any).supabase;
       const userId = (req as any).user.id;
       const userRole = (req as any).user.role;
+      if (req.body.team_id) await requireTeamAccess((req as any).user, req.body.team_id);
       const updated = await projectService.updateProject(supabase, req.params.id as string, req.body, userId, userRole);
       res.json(updated);
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 
@@ -102,7 +104,7 @@ export class ProjectController {
 
       res.json({ message: 'Projekt usunięty' });
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      sendError(res, err);
     }
   }
 }

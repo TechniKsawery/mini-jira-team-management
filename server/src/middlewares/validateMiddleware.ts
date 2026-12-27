@@ -1,17 +1,28 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodSchema, ZodError } from 'zod';
+import { ZodType, z } from 'zod';
 
 // MIDDLEWARE, KTÓRY SPRAWDZA CZY DANE W req.body ZGADZAJĄ SIĘ ZE SCHEMATEM ZOD
-export const validate = (schema: ZodSchema) => {
+// Dalej przechodzą tylko pola ze schematu, więc klient nie ustawi np. is_approved albo owner_id.
+export const validate = (schema: ZodType) => {
   return async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      await schema.parseAsync(req.body);
-      next();
-    } catch (error: any) {
-      return res.status(400).json({ 
-        error: 'Błąd walidacji danych', 
-        details: error.errors 
+    const result = await schema.safeParseAsync(req.body ?? {});
+    if (!result.success) {
+      return res.status(400).json({
+        error: result.error.issues[0]?.message || 'Błąd walidacji danych',
+        details: result.error.issues.map(({ path, message }) => ({ path, message }))
       });
     }
+    req.body = result.data;
+    next();
   };
+};
+
+const uuidSchema = z.uuid();
+
+// Do router.param(): odrzuca identyfikatory, które nie są UUID, zanim trafią do zapytania.
+export const uuidParam = (_req: Request, res: Response, next: NextFunction, value: string) => {
+  if (!uuidSchema.safeParse(value).success) {
+    return res.status(400).json({ error: 'Nieprawidłowy identyfikator.' });
+  }
+  next();
 };

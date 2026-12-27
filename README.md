@@ -41,15 +41,21 @@ A professional layered architecture was used:
 ## 🚀 Installation and Run
 
 ### Option 1: Docker (Recommended)
-1. Copy `.env.example` to `/server/.env` and fill in Supabase keys.
-2. Run: `docker-compose up --build`
+1. Copy `.env.example` to `.env` in the main folder and fill in the Supabase keys.
+2. Run: `docker compose up --build` and open `http://localhost`
 
 ### Option 2: Local
-1. Install dependencies in both folders: `npm install`
-2. Run server and client: `npm run dev`
+1. Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env.local`, then fill in the Supabase keys. The server does not start without all three.
+2. In the main folder run `npm install`, then `npm run dev`
+3. Open `http://localhost:5173`
 
 ### Database Setup
-Run the `setup_final.sql` script in the Supabase SQL editor to prepare the table structure and security policies (RLS).
+Run the `setup_final.sql` script in the Supabase SQL editor to prepare the table structure, the file bucket and security policies (RLS). It can be run again on an existing database: data stays, access policies are set anew.
+
+The highest role is granted only in the SQL editor, after that person registers:
+```sql
+update profiles set role = 'root' where email = 'your@email.com';
+```
 
 ---
 *Project prepared by TechniKsawery in accordance with the recruitment task guidelines.*
@@ -99,15 +105,21 @@ Zastosowano profesjonalną strukturę warstwową (Layered Architecture):
 ## 🚀 Instalacja i Uruchomienie
 
 ### Opcja 1: Docker (Zalecane)
-1. Skopiuj `.env.example` do `/server/.env` i uzupełnij klucze Supabase.
-2. Uruchom: `docker-compose up --build`
+1. Skopiuj `.env.example` jako `.env` w głównym folderze i uzupełnij klucze Supabase.
+2. Uruchom: `docker compose up --build` i otwórz `http://localhost`
 
 ### Opcja 2: Lokalnie
-1. Zainstaluj zależności w obu folderach: `npm install`
-2. Uruchom serwer i klient: `npm run dev`
+1. Skopiuj `server/.env.example` jako `server/.env` oraz `client/.env.example` jako `client/.env.local` i uzupełnij klucze Supabase. Bez wszystkich trzech serwer nie wystartuje.
+2. W głównym folderze uruchom `npm install`, a potem `npm run dev`
+3. Otwórz `http://localhost:5173`
 
 ### Konfiguracja Bazy Danych
-Wykonaj skrypt `setup_final.sql` w edytorze SQL Supabase, aby przygotować strukturę tabel i polityki bezpieczeństwa (RLS).
+Wykonaj skrypt `setup_final.sql` w edytorze SQL Supabase, aby przygotować strukturę tabel, miejsce na pliki i polityki bezpieczeństwa (RLS). Skrypt można uruchomić ponownie na istniejącej bazie: dane zostają, a polityki dostępu są ustawiane od nowa.
+
+Najwyższą rolę nadaje się tylko w edytorze SQL, po rejestracji tej osoby:
+```sql
+update profiles set role = 'root' where email = 'twoj@email.com';
+```
 
 ---
 *Projekt przygotowany przez TechniKsawery zgodnie z wytycznymi zadania rekrutacyjnego.*

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { TaskController } from '../controllers/taskController';
 import { CommentController } from '../controllers/commentController';
 import { authMiddleware } from '../middlewares/auth';
-import { validate } from '../middlewares/validateMiddleware';
+import { validate, uuidParam } from '../middlewares/validateMiddleware';
 import { taskUpdateSchema, commentSchema } from '../validators/schemas';
 
 const router = Router();
@@ -10,6 +10,8 @@ const taskController = new TaskController();
 const commentController = new CommentController();
 
 router.use(authMiddleware);
+router.param('id', uuidParam);
+router.param('taskId', uuidParam);
 
 // Operacje na konkretnym zadaniu
 router.patch('/:id', validate(taskUpdateSchema), taskController.update);

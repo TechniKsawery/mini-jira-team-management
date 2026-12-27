@@ -1,61 +1,55 @@
-import { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '../config/supabase';
 
-const SYSTEM_LOG_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
+// Starsze wersje zapisywały historię jako zadania w tym ukrytym projekcie.
+const LEGACY_LOG_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
+const HISTORY_LIMIT = 50;
 
 export class ActivityService {
-  // LOGOWANIE AKTYWNOŚCI (Hack: używamy tabeli tasks jako logu)
+  // LOGOWANIE AKTYWNOŚCI
   static async log(_ignored: any, userId: string, action: string, targetId?: string) {
-    try {
-      const { error } = await supabaseAdmin
-        .from('tasks')
-        .insert([{
-          project_id: SYSTEM_LOG_PROJECT_ID,
-          title: action,
-          description: targetId || '',
-          assigned_to: userId,
-          status: 'done', // Logi są zawsze "zakończone"
-          priority: 'low',
-          is_approved: true // Logi są automatycznie zatwierdzone
-        }]);
-      
-      if (error) console.error('Błąd logowania aktywności:', error);
-    } catch (err) {
-      console.error('Activity Log Error:', err);
-    }
+    const { error } = await supabaseAdmin
+      .from('activities')
+      .insert([{ user_id: userId, action, resource_id: targetId || null }]);
+
+    // Brak wpisu w historii nie może przerwać właściwej operacji
+    if (error) console.error('Błąd logowania aktywności:', error);
   }
 
   // POBIERANIE HISTORII
   async getHistory(_ignored: any) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('tasks')
-        .select('*')
-        .eq('project_id', SYSTEM_LOG_PROJECT_ID)
+    const [current, legacy] = await Promise.all([
+      supabaseAdmin
+        .from('activities')
+        .select('id, user_id, action, resource_id, created_at')
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(HISTORY_LIMIT),
+      supabaseAdmin
+        .from('tasks')
+        .select('id, assigned_to, title, description, created_at')
+        .eq('project_id', LEGACY_LOG_PROJECT_ID)
+        .order('created_at', { ascending: false })
+        .limit(HISTORY_LIMIT)
+    ]);
+    if (current.error) throw current.error;
+    if (legacy.error) throw legacy.error;
 
-      if (error) throw error;
+    const entries = [
+      ...current.data.map(a => ({ id: a.id, action: a.action, target_id: a.resource_id, created_at: a.created_at, userId: a.user_id })),
+      ...legacy.data.map(t => ({ id: t.id, action: t.title, target_id: t.description, created_at: t.created_at, userId: t.assigned_to }))
+    ]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, HISTORY_LIMIT);
 
-      // Pobieramy emaile użytkowników
-      const userIds = Array.from(new Set(data.map(a => a.assigned_to)));
-      const { data: profiles } = await supabaseAdmin
-        .from('profiles')
-        .select('id, email')
-        .in('id', userIds);
+    // Pobieramy emaile użytkowników
+    const userIds = Array.from(new Set(entries.map(e => e.userId).filter(Boolean)));
+    const { data: profiles } = await supabaseAdmin
+      .from('profiles')
+      .select('id, email')
+      .in('id', userIds);
 
-      const historyWithProfiles = data.map(act => ({
-        id: act.id,
-        action: act.title,
-        target_id: act.description,
-        created_at: act.created_at,
-        profiles: profiles?.find(p => p.id === act.assigned_to) || { email: 'System' }
-      }));
-
-      return historyWithProfiles;
-    } catch (err) {
-      console.error('Błąd pobierania historii:', err);
-      return [];
-    }
+    return entries.map(({ userId, ...entry }) => ({
+      ...entry,
+      profiles: profiles?.find(p => p.id === userId) || { email: 'System' }
+    }));
   }
 }

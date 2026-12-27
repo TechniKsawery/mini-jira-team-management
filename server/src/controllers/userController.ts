@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import { sendError } from '../utils/httpError';
 
 export class UserController {
   async getPublicUsers(req: Request, res: Response) {
@@ -11,7 +12,7 @@ export class UserController {
       if (error) throw error;
       res.json(data);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      sendError(res, error);
     }
   }
 
@@ -24,12 +25,12 @@ export class UserController {
 
       const { data, error } = await supabaseAdmin
         .from('profiles')
-        .select('id, email, full_name, avatar_url, role');
+        .select('id, email, full_name, role');
       
       if (error) throw error;
       res.json(data);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      sendError(res, error);
     }
   }
 
@@ -38,7 +39,7 @@ export class UserController {
       const requesterRole = (req as any).user?.role || 'user';
       const requesterId = (req as any).user?.id;
       const { id: targetUserId } = req.params;
-      const { role: newRole } = req.body;
+      const newRole = req.body?.role;
 
       if (!['root', 'admin'].includes(requesterRole)) {
         return res.status(403).json({ error: 'Brak uprawnień.' });
@@ -81,14 +82,14 @@ export class UserController {
         .from('profiles')
         .update({ role: newRole })
         .eq('id', targetUserId)
-        .select('id, email, full_name, avatar_url, role')
+        .select('id, email, full_name, role')
         .single();
 
       if (updateError) throw updateError;
 
       res.json(updated);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      sendError(res, error);
     }
   }
 
@@ -104,7 +105,7 @@ export class UserController {
 
       res.json({ message: 'Konto usuniete' });
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      sendError(res, error);
     }
   }
 }

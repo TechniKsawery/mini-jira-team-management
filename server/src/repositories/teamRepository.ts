@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
+import { HttpError } from '../utils/httpError';
 
 export class TeamRepository {
 
@@ -12,7 +13,7 @@ export class TeamRepository {
 
     if (teamError) {
       console.error('Błąd tworzenia zespołu:', teamError);
-      throw new Error(teamError.message);
+      throw teamError;
     }
 
     // Automatycznie dodajemy twórcę jako członka (rola pochodzi z profilu, nie z team_members)
@@ -43,7 +44,7 @@ export class TeamRepository {
         .from('teams')
         .select('*')
         .order('name');
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       return data || [];
     }
 
@@ -60,7 +61,7 @@ export class TeamRepository {
 
     if (error) {
       console.error('Błąd pobierania zespołów:', error);
-      throw new Error(error.message);
+      throw error;
     }
     return (data || []).map((item: any) => item.teams).filter(Boolean);
   }
@@ -76,7 +77,7 @@ export class TeamRepository {
       .eq('user_id', userId)
       .eq('status', 'pending');
 
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     return data || [];
   }
 
@@ -90,7 +91,7 @@ export class TeamRepository {
 
     if (error) {
       console.error('Błąd dodawania członka:', error);
-      throw new Error(error.message);
+      throw error;
     }
     return data;
   }
@@ -102,25 +103,23 @@ export class TeamRepository {
       .update({ status })
       .eq('team_id', teamId)
       .eq('user_id', userId)
+      .eq('status', 'pending')
       .select()
-      .single();
+      .maybeSingle();
 
-    if (error) throw new Error(error.message);
+    if (error) throw error;
+    if (!data) throw new HttpError(404, 'Nie masz oczekującego zaproszenia do tego zespołu.');
     return data;
   }
 
   // POBIERANIE CZŁONKÓW ZESPOŁU (z detalami użytkowników i ich rolami)
   async getMembers(teamId: string) {
     try {
-      console.log(`[TeamRepository.getMembers] START: pobieranie członków dla teamId=${teamId}`);
-      
       // Krok 1: Pobierz team_members
       const { data: members, error: membersError } = await supabaseAdmin
         .from('team_members')
         .select('user_id, status')
         .eq('team_id', teamId);
-
-      console.log(`[TeamRepository.getMembers] members response:`, { membersError, membersCount: members?.length });
 
       if (membersError) {
         console.error('Błąd pobierania team_members:', membersError);
@@ -128,20 +127,16 @@ export class TeamRepository {
       }
 
       if (!members || members.length === 0) {
-        console.log(`[TeamRepository.getMembers] Brak członków dla teamId=${teamId}`);
         return [];
       }
 
       // Krok 2: Pobierz profili dla wszystkich user_id
       const userIds = members.map((m: any) => m.user_id);
-      console.log(`[TeamRepository.getMembers] userIds to fetch:`, userIds);
-      
+
       const { data: profiles, error: profilesError } = await supabaseAdmin
         .from('profiles')
         .select('id, email, role, full_name')
         .in('id', userIds);
-
-      console.log(`[TeamRepository.getMembers] profiles response:`, { profilesError, profilesCount: profiles?.length });
 
       if (profilesError) {
         console.error('Błąd pobierania profiles:', profilesError);
@@ -164,7 +159,6 @@ export class TeamRepository {
         };
       });
 
-      console.log(`[TeamRepository.getMembers] SUCCESS: ${result.length} członków dla ${teamId}`);
       return result;
     } catch (err) {
       console.error('Nieoczekiwany błąd podczas pobierania członków zespołu:', err);
@@ -178,7 +172,7 @@ export class TeamRepository {
       .delete()
       .eq('id', teamId);
 
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     return true;
   }
 
@@ -189,7 +183,7 @@ export class TeamRepository {
       .eq('team_id', teamId)
       .eq('user_id', userId);
 
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     return true;
   }
 }

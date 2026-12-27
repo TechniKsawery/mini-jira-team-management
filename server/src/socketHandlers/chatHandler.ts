@@ -91,7 +91,7 @@ export const registerChatHandlers = (io: Server, socket: Socket) => {
       const user = await reverify(data?.token);
       if (!user) return ack?.({ ok: false, error: 'Nieautoryzowany' });
 
-      if (typeof data.teamId !== 'string' || !data.teamId) {
+      if (typeof data?.teamId !== 'string' || !data.teamId) {
         return ack?.({ ok: false, error: 'Nieprawidłowy zespół' });
       }
       if (!(await canAccessTeam(user.id, data.teamId))) {
@@ -117,7 +117,7 @@ export const registerChatHandlers = (io: Server, socket: Socket) => {
       const user = await reverify(data?.token);
       if (!user) return;
 
-      if (typeof data.content !== 'string' || !data.content.trim()) return;
+      if (typeof data.content !== 'string' || !data.content.trim() || data.content.length > 5000) return;
 
       const messageRepo = new MessageRepository(supabaseAdmin);
       const normalizedTeamId = data.teamId === 'global' ? null : data.teamId || null;

@@ -1,34 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { SocketContext } from './socketContextValue';
-import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
-import { supabase } from '../supabaseClient';
-import { SERVER_URL } from '../services/apiService';
+import { connectSocket, type AppSocket } from '../services/socket';
 import { errorText } from '../services/errors';
 
 export const SocketProvider: React.FC<{ children: React.ReactNode, userId?: string }> = ({ children, userId }) => {
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [socket, setSocket] = useState<AppSocket | null>(null);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
 
-    // ŁĄCZYMY SIĘ Z BACKENDEM
-    // TOKEN POBIERANY PRZY KAŻDYM (RE)POŁĄCZENIU, ŻEBY ZAWSZE BYŁ ŚWIEŻY
-    const newSocket = io(SERVER_URL, {
-      auth: async (cb) => {
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          cb({ token: session?.access_token ?? '' });
-        } catch {
-          cb({ token: '' });
-        }
-      },
-    });
-    
+    const newSocket = connectSocket();
+
     newSocket.on('connect', () => {
       setConnected(true);
-      console.log('Połączono z WebSocket');
       // IDENTYFIKUJEMY SIĘ NA SERWERZE
       newSocket.emit('identify', userId);
     });

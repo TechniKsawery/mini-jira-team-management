@@ -109,8 +109,9 @@ body {
   color: var(--primary);
 }
 
-/* POLA TEKSTOWE (INPUTY) */
-input {
+/* POLA FORMULARZY */
+input,
+select {
   width: 100%;
   padding: 0.75rem;
   border-radius: var(--radius);
@@ -122,7 +123,8 @@ input {
   color: var(--text-main);
 }
 
-input:focus {
+input:focus,
+select:focus {
   border-color: var(--primary); /* Zmiana koloru ramki po kliknięciu */
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
 }
@@ -290,28 +292,6 @@ a:hover {
   background: var(--bg-gradient);
 }
 
-.message {
-  background: #e5e7eb;
-  padding: 6px 10px;
-  border-radius: 12px;
-  max-width: 85%;
-  align-self: flex-start;
-  font-size: 0.9rem;
-}
-
-.message.own {
-  background: var(--primary);
-  color: white;
-  align-self: flex-end;
-}
-
-.message .sender {
-  font-size: 0.65rem;
-  display: block;
-  margin-bottom: 2px;
-  opacity: 0.7;
-}
-
 .chat-input {
   padding: 10px;
   border-top: 1px solid #eee;
@@ -451,10 +431,6 @@ a:hover {
   overflow-y: auto;
 }
 
-.message {
-  margin-bottom: 1rem;
-}
-
 .message-bubble {
   display: inline-block;
   padding: 0.5rem 1rem;
@@ -538,6 +514,7 @@ a:hover {
   margin-bottom: 0.75rem;
 }
 
+.task-attachment { display: block; font-size: 0.8rem; color: var(--primary); margin-bottom: 0.5rem; word-break: break-word; }
 .task-assignee { font-size: 0.8rem; color: var(--primary); font-weight: 500; }
 .task-deadline { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
 
@@ -570,7 +547,12 @@ a:hover {
   border-color: var(--primary);
 }
 
+.btn-mini svg {
+  flex-shrink: 0;
+}
+
 .btn-icon {
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -682,4 +664,42 @@ a:hover {
 
 .dark-theme .hover\:bg-gray-50:hover {
   background-color: rgba(148, 163, 184, 0.18);
+}
+
+/* --- TELEFON --- */
+@media (max-width: 720px) {
+  .container {
+    padding: 1rem;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+
+  .navbar {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .navbar-links {
+    order: 3;
+    width: 100%;
+    gap: 1.25rem;
+    overflow-x: auto;
+  }
+
+  .btn-logout span {
+    display: none;
+  }
+
+  .kanban-board {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-window {
+    width: calc(100vw - 40px);
+    height: min(500px, 70vh);
+  }
 }

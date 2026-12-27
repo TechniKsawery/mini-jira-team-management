@@ -103,7 +103,7 @@ export class UserController {
       const { error } = await supabaseAdmin.auth.admin.deleteUser(requesterId);
       if (error) throw error;
 
-      res.json({ message: 'Konto usuniete' });
+      res.json({ message: 'Konto usunięte' });
     } catch (error: any) {
       sendError(res, error);
     }

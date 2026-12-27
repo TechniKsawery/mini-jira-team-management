@@ -1,8 +1,8 @@
 import { createContext } from 'react';
-import type { Socket } from 'socket.io-client';
+import type { AppSocket } from '../services/socket';
 
 export interface SocketContextType {
-  socket: Socket | null;
+  socket: AppSocket | null;
   connected: boolean;
 }
 

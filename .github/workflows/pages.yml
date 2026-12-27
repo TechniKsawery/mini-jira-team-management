@@ -1,0 +1,44 @@
+name: Pages
+
+# Publikuje wersję demo (klient z atrapą backendu, VITE_DEMO=true) na GitHub Pages.
+# Jednorazowo: Settings → Pages → Build and deployment → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'client/**', 'package-lock.json', '.github/workflows/pages.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --workspace=client
+      - run: npm run build --workspace=client -- --base=/${{ github.event.repository.name }}/
+        env:
+          VITE_DEMO: 'true'
+      # Pages zwraca 404.html dla nieznanych ścieżek, więc adresy React Routera działają po odświeżeniu
+      - run: cp client/dist/index.html client/dist/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

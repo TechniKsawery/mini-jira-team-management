@@ -56,7 +56,7 @@ const Navbar: React.FC = () => {
         <Link to="/dashboard" className="nav-link">Dashboard</Link>
         <Link to="/settings" className="nav-link">Ustawienia</Link>
         {['root', 'admin'].includes(role) && (
-          <Link to="/users" className="nav-link">Uzytkownicy</Link>
+          <Link to="/users" className="nav-link">Użytkownicy</Link>
         )}
       </div>
 

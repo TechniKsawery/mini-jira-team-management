@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { supabase } from '../supabaseClient';
+import { IS_DEMO, supabase } from '../supabaseClient';
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../demo/data';
 import { useNavigate, Link } from 'react-router-dom';
 import { errorText } from '../services/errors';
 
@@ -43,6 +44,23 @@ export default function LoginPage() {
             {loading ? 'Logowanie...' : 'Zaloguj się'}
           </button>
         </form>
+        {IS_DEMO && (
+          <div style={{ marginTop: '1.5rem' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>Konta demo (kliknij, aby uzupełnić):</p>
+            {DEMO_ACCOUNTS.map((account) => (
+              <button
+                key={account.email}
+                type="button"
+                className="btn btn-secondary"
+                style={{ display: 'block', width: '100%', marginBottom: '0.5rem', textAlign: 'left' }}
+                onClick={() => { setEmail(account.email); setPassword(DEMO_PASSWORD); }}
+              >
+                <strong>{account.label}</strong>
+                <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{account.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <p style={{ textAlign: 'center', marginTop: '1rem' }}>
           Nie masz konta? <Link to="/register">Zarejestruj się</Link>
         </p>

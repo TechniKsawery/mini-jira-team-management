@@ -10,3 +10,7 @@ yarn-error.log*
 .idea
 .vscode
 build
+
+# Testy e2e
+/test-results/
+/playwright-report/

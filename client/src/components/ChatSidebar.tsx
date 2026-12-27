@@ -24,12 +24,12 @@ const ChatSidebar: React.FC = () => {
   const [unreadByUser, setUnreadByUser] = useState<Record<string, number>>({});
 
   const resolveDisplayName = useCallback((userId?: string, fallbackEmail?: string | null) => {
-    if (!userId) return fallbackEmail || 'Uzytkownik';
+    if (!userId) return fallbackEmail || 'Użytkownik';
     if (currentProfile?.id === userId) {
-      return currentProfile?.full_name || currentProfile?.email || 'Uzytkownik';
+      return currentProfile?.full_name || currentProfile?.email || 'Użytkownik';
     }
     const match = allUsers.find((u) => u.id === userId);
-    return match?.full_name || match?.email || fallbackEmail || 'Uzytkownik';
+    return match?.full_name || match?.email || fallbackEmail || 'Użytkownik';
   }, [allUsers, currentProfile]);
 
   const resolveRole = (userId?: string) => {
@@ -67,7 +67,7 @@ const ChatSidebar: React.FC = () => {
         setChatHistory((prev) => [...prev, msg]);
         if (!isOpen || activeTab !== 'global') {
           setUnreadGlobal((prev) => prev + 1);
-          toast.success(`Nowa wiadomosc: ${resolveDisplayName(msg.sender_id, msg.sender_email)}`);
+          toast.success(`Nowa wiadomość: ${resolveDisplayName(msg.sender_id, msg.sender_email)}`);
         }
       }
     };
@@ -83,7 +83,7 @@ const ChatSidebar: React.FC = () => {
             [otherUserId]: (prev[otherUserId] || 0) + 1
           }));
         }
-        toast.success(`Nowa wiadomosc prywatna: ${resolveDisplayName(msg.sender_id, msg.sender_email)}`);
+        toast.success(`Nowa wiadomość prywatna: ${resolveDisplayName(msg.sender_id, msg.sender_email)}`);
       }
     };
 
@@ -126,7 +126,7 @@ const ChatSidebar: React.FC = () => {
         const users = await userService.getPublicUsers();
         setAllUsers(users.filter((u: Profile) => u.id !== currentUser?.id));
       } catch (err) {
-        toast.error(serverError(err) || 'Blad odswiezania listy uzytkownikow');
+        toast.error(serverError(err) || 'Błąd odświeżania listy użytkowników');
       }
     };
     refreshUsers();

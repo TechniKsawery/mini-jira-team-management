@@ -23,8 +23,8 @@ export class TeamController {
       const io = (req as any).io;
       if (io) {
         io.to(`user_${userId}`).emit('receive_notification', {
-          title: 'Zespol',
-          content: `Utworzono zespol: ${name}`
+          title: 'Zespół',
+          content: `Utworzono zespół: ${name}`
         });
       }
 
@@ -64,7 +64,7 @@ export class TeamController {
       if (io && member?.user_id) {
         io.to(`user_${member.user_id}`).emit('receive_notification', {
           title: 'Zaproszenie',
-          content: 'Masz nowe zaproszenie do zespolu.'
+          content: 'Masz nowe zaproszenie do zespołu.'
         });
       }
 
@@ -105,8 +105,8 @@ export class TeamController {
           .single();
         if (team?.owner_id) {
           io.to(`user_${team.owner_id}`).emit('receive_notification', {
-            title: 'Zespol',
-            content: `Uzytkownik zaakceptowal zaproszenie do zespolu ${team?.name || ''}`.trim()
+            title: 'Zespół',
+            content: `Użytkownik zaakceptował zaproszenie do zespołu ${team?.name || ''}`.trim()
           });
         }
       }
@@ -146,8 +146,8 @@ export class TeamController {
       const io = (req as any).io;
       if (io) {
         io.to(`team_${teamId}`).emit('receive_notification', {
-          title: 'Zespol',
-          content: 'Zespol zostal usuniety.'
+          title: 'Zespół',
+          content: 'Zespół został usunięty.'
         });
         io.in(`team_${teamId}`).socketsLeave(`team_${teamId}`);
       }
@@ -173,8 +173,8 @@ export class TeamController {
       const io = (req as any).io;
       if (io) {
         io.to(`user_${targetUserId}`).emit('receive_notification', {
-          title: 'Zespol',
-          content: 'Zostales usuniety z zespolu.'
+          title: 'Zespół',
+          content: 'Zostałeś usunięty z zespołu.'
         });
         // Otwarte połączenia byłego członka przestają dostawać wiadomości zespołu
         io.in(`user_${targetUserId}`).socketsLeave(`team_${teamId}`);

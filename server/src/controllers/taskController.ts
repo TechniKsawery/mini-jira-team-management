@@ -61,7 +61,7 @@ export class TaskController {
         if (newTask?.assigned_to) {
           io.to(`user_${newTask.assigned_to}`).emit('receive_notification', {
             title: 'Zadanie',
-            content: 'Zostales przypisany do nowego zadania.'
+            content: 'Zostałeś przypisany do nowego zadania.'
           });
         }
       }

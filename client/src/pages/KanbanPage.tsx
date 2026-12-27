@@ -1,16 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { taskService, projectService, uploadService, commentService } from '../services/apiService';
 import { Paperclip, MessageSquare, Trash2, Send } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
+import { serverError } from '../services/errors';
+import type { Comment, Member, Project, Task } from '../types';
 
 export default function KanbanPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const [project, setProject] = useState<any>(null);
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [teamMembers, setTeamMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Pola formularza
@@ -22,7 +24,7 @@ export default function KanbanPage() {
 
   // Komentarze
   const [activeCommentsTaskId, setActiveCommentsTaskId] = useState<string | null>(null);
-  const [comments, setComments] = useState<any[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
 
   // TU POBIERAMY DZISIEJSZĄ DATĘ W FORMACIE RRRR-MM-DD
@@ -31,11 +33,7 @@ export default function KanbanPage() {
   const [userRole, setUserRole] = useState<string>('user');
   const [userId, setUserId] = useState<string>('');
   
-  useEffect(() => {
-    loadData();
-  }, [projectId]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!projectId) return;
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -54,7 +52,7 @@ export default function KanbanPage() {
       if (pData.team_id) {
         const { teamService } = await import('../services/apiService');
         const members = await teamService.getMembers(pData.team_id);
-        const accepted = (members || []).filter((m: any) => m.status === 'accepted');
+        const accepted = (members || []).filter((m: Member) => m.status === 'accepted');
         setTeamMembers(accepted);
         setNewTaskAssigned('');
       } else {
@@ -70,7 +68,13 @@ export default function KanbanPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [projectId]);
+
+  useEffect(() => {
+    // Pobranie danych po zmianie projektu; stan zmienia się dopiero po odpowiedzi serwera
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData();
+  }, [loadData]);
 
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,7 +105,7 @@ export default function KanbanPage() {
       setNewTaskPriority('medium');
       setNewTaskDeadline('');
       loadData();
-    } catch (err) {
+    } catch {
       alert("Błąd dodawania zadania");
     }
   };
@@ -110,7 +114,7 @@ export default function KanbanPage() {
     try {
       await taskService.updateTask(taskId, { status: newStatus });
       loadData();
-    } catch (err) {
+    } catch {
       alert("Błąd zmiany statusu");
     }
   };
@@ -120,7 +124,7 @@ export default function KanbanPage() {
     try {
       await taskService.deleteTask(taskId);
       loadData();
-    } catch (err) {
+    } catch {
       alert("Błąd usuwania zadania");
     }
   };
@@ -138,8 +142,8 @@ export default function KanbanPage() {
       await taskService.updateTask(taskId, { description: newDesc });
       toast.success(`Plik ${file.name} dodany do zadania!`);
       loadData();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || "Błąd wgrywania pliku");
+    } catch (err) {
+      toast.error(serverError(err) || "Błąd wgrywania pliku");
     }
   };
 
@@ -168,9 +172,9 @@ export default function KanbanPage() {
       const data = await commentService.getComments(taskId);
       setComments(Array.isArray(data) ? data : []);
       toast.success('Komentarz dodany!');
-    } catch (err: any) {
+    } catch (err) {
       console.error("Błąd dodawania komentarza", err);
-      toast.error('Błąd: ' + (err.response?.data?.error || 'Tabela comments może nie istnieć'));
+      toast.error('Błąd: ' + (serverError(err) || 'Tabela comments może nie istnieć'));
     }
   };
 
@@ -185,7 +189,7 @@ export default function KanbanPage() {
       await taskService.approveTask(taskId);
       toast.success('Zadanie zatwierdzone!');
       loadData();
-    } catch (err) {
+    } catch {
       toast.error('Błąd zatwierdzania');
     }
   };
@@ -195,7 +199,7 @@ export default function KanbanPage() {
       await taskService.approveReassignment(taskId);
       toast.success('Zmiana osoby zatwierdzona!');
       loadData();
-    } catch (err) {
+    } catch {
       toast.error('Błąd zatwierdzania zmiany');
     }
   };
@@ -235,7 +239,7 @@ export default function KanbanPage() {
               style={{ width: '100%', padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-color)' }}
             >
               <option value="" disabled>Wybierz czlonka zespolu...</option>
-              {(teamMembers || []).map((m: any) => (
+              {(teamMembers || []).map((m: Member) => (
                 <option key={m.user_id} value={m.user_id}>
                   {(m.profiles?.full_name || m.profiles?.email)} ({m.profiles?.role || 'user'})
                 </option>

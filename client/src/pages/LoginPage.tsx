@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { useNavigate, Link } from 'react-router-dom';
+import { errorText } from '../services/errors';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -17,8 +18,8 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       navigate('/projects');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorText(err) || 'Błąd logowania');
     } finally {
       setLoading(false);
     }

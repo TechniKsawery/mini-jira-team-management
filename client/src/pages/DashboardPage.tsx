@@ -3,12 +3,14 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieCha
 import { LayoutDashboard, CheckCircle, Clock, List } from 'lucide-react';
 import { projectService, taskService, activityService } from '../services/apiService';
 import toast from 'react-hot-toast';
+import { httpStatus } from '../services/errors';
+import type { Activity, Project, Task } from '../types';
 
 const DashboardPage: React.FC = () => {
-  const [stats, setStats] = useState<any[]>([]);
+  const [stats, setStats] = useState<{ name: string; value: number; color: string }[]>([]);
   const [loading, setLoading] = useState(true);
   // null = brak uprawnień do historii (widzą ją root, admin i moderator)
-  const [activities, setActivities] = useState<any[] | null>(null);
+  const [activities, setActivities] = useState<Activity[] | null>(null);
   const [summary, setSummary] = useState({ total: 0, inProgress: 0, done: 0 });
 
   useEffect(() => {
@@ -16,14 +18,14 @@ const DashboardPage: React.FC = () => {
       try {
         const projects = await projectService.getProjects();
         // Filtrujemy ukryty projekt z logami
-        const filteredProjects = projects.filter((p: any) => p.id !== '00000000-0000-0000-0000-000000000000');
+        const filteredProjects = projects.filter((p: Project) => p.id !== '00000000-0000-0000-0000-000000000000');
         
         // POBIERAMY ZADANIA DLA WSZYSTKICH PROJEKTÓW RÓWNOLEGLE (SZYBCIEJ I BEZPIECZNIEJ)
         const allTasksResults = await Promise.all(
-          filteredProjects.map((p: any) => taskService.getTasks(p.id).catch(() => []))
+          filteredProjects.map((p: Project) => taskService.getTasks(p.id).catch(() => []))
         );
         
-        let allTasks: any[] = [];
+        let allTasks: Task[] = [];
         allTasksResults.forEach(tasks => {
           allTasks = [...allTasks, ...tasks];
         });
@@ -45,8 +47,8 @@ const DashboardPage: React.FC = () => {
         try {
           const history = await activityService.getHistory();
           setActivities(history.slice(0, 10)); // Pokazujemy 10 ostatnich
-        } catch (err: any) {
-          if (err.response?.status !== 403) throw err;
+        } catch (err) {
+          if (httpStatus(err) !== 403) throw err;
           setActivities(null);
         }
       } catch (err) {

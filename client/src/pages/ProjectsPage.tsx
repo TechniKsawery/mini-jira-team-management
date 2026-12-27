@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { projectService, teamService } from '../services/apiService';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
+import type { Project, Team } from '../types';
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [roleLoading, setRoleLoading] = useState(true);
   const [userRole, setUserRole] = useState<string>('user');
@@ -16,18 +17,9 @@ export default function ProjectsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   // brakujące stany używane w JSX — zapobiegają błędom referencji
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
-  const [userTeams, setUserTeams] = useState<any[]>([]);
+  const [userTeams, setUserTeams] = useState<Team[]>([]);
 
   const userTeamIds = new Set(userTeams.map((t) => t.id));
-
-  useEffect(() => {
-    const init = async () => {
-      await fetchUserInfo();
-      await loadUserTeams();
-      await loadProjects();
-    };
-    init();
-  }, []);
 
   const fetchUserInfo = async () => {
     try {
@@ -56,7 +48,7 @@ export default function ProjectsPage() {
   const loadProjects = async () => {
     try {
       const data = await projectService.getProjects();
-      const filtered = data.filter((p: any) => p.id !== '00000000-0000-0000-0000-000000000000');
+      const filtered = data.filter((p: Project) => p.id !== '00000000-0000-0000-0000-000000000000');
       setProjects(filtered);
     } catch (err) {
       console.error("Błąd ładowania projektów", err);
@@ -64,6 +56,15 @@ export default function ProjectsPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const init = async () => {
+      await fetchUserInfo();
+      await loadUserTeams();
+      await loadProjects();
+    };
+    init();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,12 +85,12 @@ export default function ProjectsPage() {
       setDescription('');
       setSelectedTeamId('');
       loadProjects();
-    } catch (err) {
+    } catch {
       alert("Błąd zapisu projektu");
     }
   };
 
-  const handleEditClick = (p: any) => {
+  const handleEditClick = (p: Project) => {
     setEditingId(p.id);
     setName(p.name);
     setDescription(p.description || '');
@@ -102,7 +103,7 @@ export default function ProjectsPage() {
     try {
       await projectService.deleteProject(id);
       loadProjects();
-    } catch (err) {
+    } catch {
       alert("Błąd usuwania projektu");
     }
   };

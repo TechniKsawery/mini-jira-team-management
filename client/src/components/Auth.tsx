@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { errorText } from '../services/errors';
 
 // --- KOMPONENT AUTORYZACJI (LOGOWANIE / REJESTRACJA) ---
 export default function Auth() {
@@ -33,9 +34,9 @@ export default function Auth() {
         if (error) throw error;
         // Po udanym logowaniu Supabase zmieni sesję, a App.tsx automatycznie nas przełączy.
       }
-    } catch (error: any) {
+    } catch (error) {
       // Wyświetlamy błąd użytkownikowi (np. "złe hasło" lub "użytkownik już istnieje")
-      setMessage({ text: error.message || 'Wystąpił błąd podczas autoryzacji', type: 'error' });
+      setMessage({ text: errorText(error) || 'Wystąpił błąd podczas autoryzacji', type: 'error' });
     } finally {
       setLoading(false); // Wyłączamy ładowanie niezależnie od wyniku
     }

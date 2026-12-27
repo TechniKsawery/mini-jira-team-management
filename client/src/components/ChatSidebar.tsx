@@ -1,33 +1,36 @@
-import React, { useState, useEffect } from 'react';
-import { useSocket } from '../context/SocketContext';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSocket } from '../hooks/useSocket';
 import { MessageSquare, Send, X, Users, Globe, Circle } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { userService, messageService } from '../services/apiService';
 import toast from 'react-hot-toast';
+import { serverError } from '../services/errors';
+import type { Message, Profile } from '../types';
+import type { User } from '@supabase/supabase-js';
 
 const ChatSidebar: React.FC = () => {
   const { socket } = useSocket();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'global' | 'users'>('global');
   const [message, setMessage] = useState('');
-  const [chatHistory, setChatHistory] = useState<any[]>([]);
-  const [privateHistory, setPrivateHistory] = useState<any[]>([]);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [currentProfile, setCurrentProfile] = useState<any>(null);
-  const [allUsers, setAllUsers] = useState<any[]>([]);
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [chatHistory, setChatHistory] = useState<Message[]>([]);
+  const [privateHistory, setPrivateHistory] = useState<Message[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentProfile, setCurrentProfile] = useState<Profile | null>(null);
+  const [allUsers, setAllUsers] = useState<Profile[]>([]);
+  const [selectedUser, setSelectedUser] = useState<Profile | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [unreadGlobal, setUnreadGlobal] = useState(0);
   const [unreadByUser, setUnreadByUser] = useState<Record<string, number>>({});
 
-  const resolveDisplayName = (userId?: string, fallbackEmail?: string) => {
+  const resolveDisplayName = useCallback((userId?: string, fallbackEmail?: string | null) => {
     if (!userId) return fallbackEmail || 'Uzytkownik';
     if (currentProfile?.id === userId) {
       return currentProfile?.full_name || currentProfile?.email || 'Uzytkownik';
     }
     const match = allUsers.find((u) => u.id === userId);
     return match?.full_name || match?.email || fallbackEmail || 'Uzytkownik';
-  };
+  }, [allUsers, currentProfile]);
 
   const resolveRole = (userId?: string) => {
     if (!userId) return null;
@@ -59,7 +62,7 @@ const ChatSidebar: React.FC = () => {
   useEffect(() => {
     if (!socket) return;
 
-    const handleNewMessage = (msg: any) => {
+    const handleNewMessage = (msg: Message) => {
       if (!msg.receiver_id) {
         setChatHistory((prev) => [...prev, msg]);
         if (!isOpen || activeTab !== 'global') {
@@ -69,7 +72,7 @@ const ChatSidebar: React.FC = () => {
       }
     };
 
-    const handleNewPrivateMessage = (msg: any) => {
+    const handleNewPrivateMessage = (msg: Message) => {
       setPrivateHistory((prev) => [...prev, msg]);
       const otherUserId = msg.sender_id === currentUser?.id ? msg.receiver_id : msg.sender_id;
       const isCurrentDM = selectedUser?.id && otherUserId === selectedUser.id;
@@ -99,7 +102,7 @@ const ChatSidebar: React.FC = () => {
       socket.off('new_private_message', handleNewPrivateMessage);
       socket.off('online_users_list', handleOnlineUsers);
     };
-  }, [socket, isOpen, activeTab, selectedUser, currentUser?.id, currentProfile]);
+  }, [socket, isOpen, activeTab, selectedUser, currentUser?.id, resolveDisplayName]);
 
   useEffect(() => {
     const loadHistory = async () => {
@@ -121,9 +124,9 @@ const ChatSidebar: React.FC = () => {
       if (!isOpen || activeTab !== 'users') return;
       try {
         const users = await userService.getPublicUsers();
-        setAllUsers(users.filter((u: any) => u.id !== currentUser?.id));
-      } catch (err: any) {
-        toast.error(err?.response?.data?.error || 'Blad odswiezania listy uzytkownikow');
+        setAllUsers(users.filter((u: Profile) => u.id !== currentUser?.id));
+      } catch (err) {
+        toast.error(serverError(err) || 'Blad odswiezania listy uzytkownikow');
       }
     };
     refreshUsers();
@@ -132,6 +135,8 @@ const ChatSidebar: React.FC = () => {
   useEffect(() => {
     if (!isOpen) return;
     if (activeTab === 'global') {
+      // Otwarcie zakładki oznacza przeczytanie
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setUnreadGlobal(0);
     }
     if (activeTab === 'users' && selectedUser?.id) {
@@ -152,12 +157,12 @@ const ChatSidebar: React.FC = () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
 
-    const payload: any = {
+    const payload: { token: string; content: string; receiverId?: string; teamId?: string } = {
       token: session.access_token,
       content: message,
     };
 
-    if (selectedUser) {
+    if (selectedUser && currentUser) {
       payload.receiverId = selectedUser.id;
       setPrivateHistory(prev => [...prev, {
         sender_id: currentUser.id,

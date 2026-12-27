@@ -3,14 +3,16 @@ import api, { teamService } from '../services/apiService';
 import { supabase } from '../supabaseClient';
 import { Users, Plus, Mail, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { serverError, errorText } from '../services/errors';
+import type { Invitation, Member, Profile, Team } from '../types';
 
 const TeamsPage: React.FC = () => {
-  const [teams, setTeams] = useState<any[]>([]);
-  const [invitations, setInvitations] = useState<any[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [newTeamName, setNewTeamName] = useState('');
   const [inviteEmail, setInviteEmail] = useState<{ [key: string]: string }>({});
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<Profile | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const loadTeamsData = async () => {
@@ -26,7 +28,7 @@ const TeamsPage: React.FC = () => {
 
       // Pobieramy członków dla każdego zespołu
       const teamsWithMembers = await Promise.all(
-        teamsData.map(async (t: any) => {
+        teamsData.map(async (t: Team) => {
           try {
             const members = await teamService.getMembers(t.id);
             console.log(`[TeamsPage] Członkowie dla zespołu ${t.id}:`, members);
@@ -43,9 +45,9 @@ const TeamsPage: React.FC = () => {
 
       setTeams(teamsWithMembers);
       setInvitations(invData);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      const msg = err?.response?.data?.error || err?.message || 'Nieznany błąd';
+      const msg = serverError(err) || errorText(err) || 'Nieznany błąd';
       setErrorMsg(msg);
       toast.error('Błąd podczas ładowania danych');
     } finally {
@@ -54,6 +56,8 @@ const TeamsPage: React.FC = () => {
   };
 
   useEffect(() => {
+    // Pierwsze pobranie danych; stan zmienia się dopiero po odpowiedzi serwera
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadTeamsData();
   }, []);
 
@@ -64,7 +68,7 @@ const TeamsPage: React.FC = () => {
       setNewTeamName('');
       toast.success('Zespół utworzony!');
       loadTeamsData();
-    } catch (err) {
+    } catch {
       toast.error('Błąd tworzenia zespołu');
     }
   };
@@ -77,8 +81,8 @@ const TeamsPage: React.FC = () => {
       setInviteEmail({ ...inviteEmail, [teamId]: '' });
       toast.success('Akcja wykonana pomyślnie!');
       loadTeamsData();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Błąd');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd');
     }
   };
 
@@ -87,7 +91,7 @@ const TeamsPage: React.FC = () => {
       await teamService.acceptInvitation(teamId);
       toast.success('Dołączono do zespołu!');
       loadTeamsData();
-    } catch (err) {
+    } catch {
       toast.error('Błąd akceptacji');
     }
   };
@@ -98,8 +102,8 @@ const TeamsPage: React.FC = () => {
       await api.delete(`/teams/${teamId}`);
       toast.success('Zespół usunięty');
       loadTeamsData();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Błąd usuwania zespołu');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd usuwania zespołu');
     }
   };
 
@@ -109,8 +113,8 @@ const TeamsPage: React.FC = () => {
       await api.delete(`/teams/${teamId}/members/${memberId}`);
       toast.success('Członek usunięty');
       loadTeamsData();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Błąd usuwania członka');
+    } catch (err) {
+      toast.error(serverError(err) || 'Błąd usuwania członka');
     }
   };
 
@@ -201,7 +205,7 @@ const TeamsPage: React.FC = () => {
                 <div className="members-list mt-4" style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
                   <h4 style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>Członkowie ({team.members?.length || 0}):</h4>
                   {Array.isArray(team.members) && team.members.length > 0 ? (
-                    team.members.map((m: any) => (
+                    team.members.map((m: Member) => (
                       <div key={m.user_id} className="flex justify-between items-center text-sm py-1">
                         <span className={m.status === 'pending' ? 'text-muted' : ''}>
                           {m.profiles?.full_name || m.profiles?.email}
@@ -214,8 +218,8 @@ const TeamsPage: React.FC = () => {
                           </span>
                           {/* PRZYCISK USUWANIA CZŁONKA */}
                           {(currentUser?.role === 'root' || 
-                            (currentUser?.role === 'admin' && !['root', 'admin'].includes(m.profiles?.role)) || 
-                            (currentUser?.role === 'moderator' && team.owner_id === currentUser.id && !['root', 'admin'].includes(m.profiles?.role))) && 
+                            (currentUser?.role === 'admin' && !['root', 'admin'].includes(m.profiles?.role ?? '')) || 
+                            (currentUser?.role === 'moderator' && team.owner_id === currentUser.id && !['root', 'admin'].includes(m.profiles?.role ?? ''))) && 
                             m.user_id !== currentUser.id && (
                             <button 
                               onClick={() => handleRemoveMember(team.id, m.user_id)}
@@ -234,7 +238,7 @@ const TeamsPage: React.FC = () => {
                 </div>
                 
                 {/* Sekcja zapraszania dostępna dla ROOT, ADMIN, MODERATOR i właściciela zespołu */}
-                {(['root', 'admin', 'moderator'].includes(currentUser?.role) || team.owner_id === currentUser?.id) && (
+                {(['root', 'admin', 'moderator'].includes(currentUser?.role ?? '') || team.owner_id === currentUser?.id) && (
                   <div className="invite-box mt-4" style={{ display: 'flex', gap: '10px', marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
                     <input 
                       type="email" 
@@ -244,7 +248,7 @@ const TeamsPage: React.FC = () => {
                       className="flex-grow"
                     />
                     <button className="btn btn-secondary btn-sm" onClick={() => handleInvite(team.id)}>
-                      <Mail size={16} /> {getInviteButtonText(currentUser?.role)}
+                      <Mail size={16} /> {getInviteButtonText(currentUser?.role ?? '')}
                     </button>
                   </div>
                 )}

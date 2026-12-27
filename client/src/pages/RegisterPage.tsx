@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { Link } from 'react-router-dom';
+import { errorText } from '../services/errors';
 
 export default function RegisterPage() {
   const [email, setEmail] = useState('');
@@ -16,8 +17,8 @@ export default function RegisterPage() {
       const { error } = await supabase.auth.signUp({ email, password });
       if (error) throw error;
       setMessage({ text: 'Rejestracja pomyślna! Możesz się zalogować.', type: 'success' });
-    } catch (err: any) {
-      setMessage({ text: err.message, type: 'error' });
+    } catch (err) {
+      setMessage({ text: errorText(err) || 'Błąd rejestracji', type: 'error' });
     } finally {
       setLoading(false);
     }

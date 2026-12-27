@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { supabase } from '../supabaseClient';
+import type { Project, Task } from '../types';
 
 // TU USTALAMY ADRES NASZEGO SERWERA BACKENDOWEGO
 // Lokalnie wystarczy wartość domyślna; po wdrożeniu ustaw VITE_API_URL (adres serwera bez /api).
@@ -34,7 +35,7 @@ export const projectService = {
   createProject: (projectData: { name: string; description: string; team_id?: string }) => api.post('/projects', projectData).then(res => res.data),
   
   // TU AKTUALIZUJEMY PROJEKT
-  updateProject: (id: string, data: any) => api.patch(`/projects/${id}`, data).then(res => res.data),
+  updateProject: (id: string, data: Partial<Project>) => api.patch(`/projects/${id}`, data).then(res => res.data),
   
   // TU USUWAMY PROJEKT
   deleteProject: (id: string) => api.delete(`/projects/${id}`).then(res => res.data),
@@ -43,8 +44,8 @@ export const projectService = {
 // --- SERWIS ZADAŃ ---
 export const taskService = {
   getTasks: (projectId: string) => api.get(`/projects/${projectId}/tasks`).then(res => res.data),
-  createTask: (projectId: string, data: any) => api.post(`/projects/${projectId}/tasks`, data).then(res => res.data),
-  updateTask: (taskId: string, data: any) => api.patch(`/tasks/${taskId}`, data).then(res => res.data),
+  createTask: (projectId: string, data: Partial<Task>) => api.post(`/projects/${projectId}/tasks`, data).then(res => res.data),
+  updateTask: (taskId: string, data: Partial<Task>) => api.patch(`/tasks/${taskId}`, data).then(res => res.data),
   deleteTask: (taskId: string) => api.delete(`/tasks/${taskId}`).then(res => res.data),
   approveTask: (taskId: string) => api.post(`/tasks/${taskId}/approve`).then(res => res.data),
   approveReassignment: (taskId: string) => api.post(`/tasks/${taskId}/approve-reassignment`).then(res => res.data),
